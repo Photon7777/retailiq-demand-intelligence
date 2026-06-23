@@ -22,15 +22,18 @@ EXPECTED_PIPELINE_OBJECTS: tuple[tuple[str, str, str, str], ...] = (
     ("RAW", "FEATURES", "Raw ingestion", "Economic and holiday feature table"),
     ("RAW", "INVENTORY", "Raw ingestion", "Synthetic inventory landing table"),
     ("RAW", "WEATHER", "Raw ingestion", "Synthetic weather landing table"),
+    ("RAW", "SALES_EVENTS", "Streaming ingestion", "Kafka sales event landing table"),
     ("STAGING", "STG_SALES", "dbt staging", "Typed sales staging view"),
     ("STAGING", "STG_STORES", "dbt staging", "Typed store staging view"),
     ("STAGING", "STG_FEATURES", "dbt staging", "Typed feature staging view"),
     ("STAGING", "STG_INVENTORY", "dbt staging", "Typed inventory staging view"),
+    ("STAGING", "STG_SALES_EVENTS", "Streaming staging", "Typed Kafka sales event view"),
     ("MARTS", "DIM_STORE", "dbt marts", "Store dimension"),
     ("MARTS", "DIM_DATE", "dbt marts", "Calendar dimension"),
     ("MARTS", "FACT_SALES", "dbt marts", "Sales fact table"),
     ("MARTS", "FACT_INVENTORY", "dbt marts", "Inventory fact table"),
     ("MARTS", "FACT_DEMAND", "dbt marts", "Demand and inventory fact table"),
+    ("MARTS", "FACT_REALTIME_SALES", "Streaming marts", "Real-time sales event fact table"),
     ("MARTS", "FACT_FORECAST", "Model marts", "Forecast fact table"),
     ("MARTS", "FACT_STOCKOUT_RISK", "Model marts", "Stockout risk fact table"),
     ("MARTS", "FACT_ANOMALIES", "Model marts", "Anomaly fact table"),
@@ -161,9 +164,12 @@ def fetch_pipeline_health(config: AppConfig | None = None) -> pd.DataFrame:
                 when 'Raw ingestion' then 1
                 when 'dbt staging' then 2
                 when 'dbt marts' then 3
-                when 'ML outputs' then 4
-                when 'Model marts' then 5
-                else 6
+                when 'Streaming ingestion' then 4
+                when 'Streaming staging' then 5
+                when 'Streaming marts' then 6
+                when 'ML outputs' then 7
+                when 'Model marts' then 8
+                else 99
             end,
             e.table_schema,
             e.table_name
@@ -691,4 +697,111 @@ def fetch_quality_checks(config: AppConfig | None = None) -> pd.DataFrame:
         order by table_schema, table_name
         """,
         config=config,
+    )
+
+
+def _streaming_source(config: AppConfig | None = None) -> tuple[str, str] | None:
+    """Return the best available streaming object, preferring the dbt mart."""
+    if object_exists("MARTS", "FACT_REALTIME_SALES", config):
+        return ("MARTS", "FACT_REALTIME_SALES")
+    if object_exists("RAW", "SALES_EVENTS", config):
+        return ("RAW", "SALES_EVENTS")
+    return None
+
+
+def _streaming_columns(schema: str) -> tuple[str, str]:
+    """Return store and department column names for the streaming object."""
+    if schema.upper() == "MARTS":
+        return ("store_id", "dept_id")
+    return ("store", "dept")
+
+
+def fetch_streaming_sales_metrics(config: AppConfig | None = None) -> pd.DataFrame:
+    """Fetch summary metrics for Kafka-backed sales events."""
+    source = _streaming_source(config)
+    if source is None:
+        return pd.DataFrame(
+            [
+                {
+                    "event_count": 0,
+                    "streaming_sales": 0.0,
+                    "units_sold": 0,
+                    "active_stores": 0,
+                    "first_event_time": pd.NaT,
+                    "latest_event_time": pd.NaT,
+                    "source_object": "Not available",
+                }
+            ]
+        )
+
+    schema, table = source
+    store_col, dept_col = _streaming_columns(schema)
+    source_table = qualified_table(schema, table, config)
+    return run_query(
+        f"""
+        select
+            count(*) as event_count,
+            coalesce(sum(sales_amount), 0) as streaming_sales,
+            coalesce(sum(units_sold), 0) as units_sold,
+            count(distinct {store_col}) as active_stores,
+            count(distinct {dept_col}) as active_departments,
+            min(event_time) as first_event_time,
+            max(event_time) as latest_event_time,
+            '{schema}.{table}' as source_object
+        from {source_table}
+        """,
+        config=config,
+    )
+
+
+def fetch_streaming_sales_trend(config: AppConfig | None = None) -> pd.DataFrame:
+    """Fetch minute-level sales event trend data."""
+    source = _streaming_source(config)
+    if source is None:
+        return pd.DataFrame()
+
+    schema, table = source
+    source_table = qualified_table(schema, table, config)
+    return run_query(
+        f"""
+        select
+            date_trunc('minute', event_time) as event_minute,
+            count(*) as events,
+            coalesce(sum(sales_amount), 0) as sales_amount,
+            coalesce(sum(units_sold), 0) as units_sold
+        from {source_table}
+        group by 1
+        order by event_minute
+        """,
+        config=config,
+    )
+
+
+def fetch_recent_sales_events(config: AppConfig | None = None, limit: int = 100) -> pd.DataFrame:
+    """Fetch recent Kafka-backed sales events for Streamlit drilldown."""
+    source = _streaming_source(config)
+    if source is None:
+        return pd.DataFrame()
+
+    schema, table = source
+    store_col, dept_col = _streaming_columns(schema)
+    source_table = qualified_table(schema, table, config)
+    return run_query(
+        f"""
+        select
+            event_time,
+            {store_col} as store_id,
+            {dept_col} as dept_id,
+            sku,
+            units_sold,
+            sales_amount,
+            channel,
+            event_source,
+            ingested_at
+        from {source_table}
+        order by coalesce(ingested_at, event_time) desc
+        limit %(limit)s
+        """,
+        config=config,
+        params={"limit": int(limit)},
     )

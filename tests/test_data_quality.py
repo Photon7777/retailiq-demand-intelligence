@@ -25,7 +25,7 @@ def test_phase_1_required_files_exist() -> None:
 
 def test_snowflake_setup_includes_expected_raw_tables() -> None:
     setup_sql = (PROJECT_ROOT / "cloud/snowflake_setup.sql").read_text(encoding="utf-8").upper()
-    expected_tables = ["SALES", "STORES", "FEATURES", "INVENTORY", "WEATHER"]
+    expected_tables = ["SALES", "STORES", "FEATURES", "INVENTORY", "WEATHER", "SALES_EVENTS"]
 
     for table_name in expected_tables:
         assert f"RAW.{table_name}" in setup_sql

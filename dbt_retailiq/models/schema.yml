@@ -41,6 +41,21 @@ sources:
           - name: date
             tests:
               - not_null
+      - name: sales_events
+        columns:
+          - name: event_id
+            tests:
+              - not_null
+              - unique
+          - name: event_time
+            tests:
+              - not_null
+          - name: store
+            tests:
+              - not_null
+          - name: dept
+            tests:
+              - not_null
   - name: ml
     database: RETAILIQ_DB
     schema: ML
@@ -117,6 +132,23 @@ models:
         tests:
           - not_null
       - name: inventory_date
+        tests:
+          - not_null
+
+  - name: stg_sales_events
+    description: Cleaned Kafka sales events landed in Snowflake RAW.
+    columns:
+      - name: event_id
+        tests:
+          - not_null
+          - unique
+      - name: event_time
+        tests:
+          - not_null
+      - name: store_id
+        tests:
+          - not_null
+      - name: dept_id
         tests:
           - not_null
 
@@ -245,5 +277,25 @@ models:
         tests:
           - not_null
       - name: is_anomaly
+        tests:
+          - not_null
+
+  - name: fact_realtime_sales
+    description: Real-time sales fact table sourced from Kafka sales events.
+    columns:
+      - name: event_id
+        tests:
+          - not_null
+          - unique
+      - name: event_time
+        tests:
+          - not_null
+      - name: store_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_store')
+              field: store_id
+      - name: sales_amount
         tests:
           - not_null

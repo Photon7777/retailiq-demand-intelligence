@@ -79,8 +79,11 @@ stage_order = {
     "Raw ingestion": 1,
     "dbt staging": 2,
     "dbt marts": 3,
-    "ML outputs": 4,
-    "Model marts": 5,
+    "Streaming ingestion": 4,
+    "Streaming staging": 5,
+    "Streaming marts": 6,
+    "ML outputs": 7,
+    "Model marts": 8,
 }
 stage_summary = (
     health.groupby("pipeline_stage", as_index=False)
@@ -115,6 +118,7 @@ render_status_grid(
         ("Raw ingestion", _stage_status(stage_summary, "Raw ingestion")),
         ("dbt staging", _stage_status(stage_summary, "dbt staging")),
         ("dbt marts", _stage_status(stage_summary, "dbt marts")),
+        ("Streaming", _stage_status(stage_summary, "Streaming marts")),
         ("ML outputs", _stage_status(stage_summary, "ML outputs")),
         ("Model marts", _stage_status(stage_summary, "Model marts")),
     ]
@@ -126,6 +130,7 @@ render_pipeline_rail(
         ("Source validation", "Confirm Walmart sales, store, and feature files"),
         ("Data preparation", "Create canonical sales, inventory, and weather files"),
         ("Raw Snowflake load", "Refresh RAW tables with repeatable truncation"),
+        ("Kafka stream", "Optionally land live sales events into RAW.SALES_EVENTS"),
         ("Model scoring", "Train forecast model and generate ML outputs"),
         ("dbt build", "Promote raw and ML tables into governed marts"),
         ("Streamlit serve", "Read compact mart and metadata queries"),

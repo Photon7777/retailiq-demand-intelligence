@@ -17,7 +17,7 @@ def make_config(**overrides) -> AppConfig:
         "snowflake_user": "RETAILIQ_APP_USER",
         "snowflake_password": None,
         "snowflake_authenticator": "SNOWFLAKE_JWT",
-        "snowflake_private_key_file": "/secrets/snowflake_private_key.p8",
+        "snowflake_private_key_file": str(PROJECT_ROOT / ".env.example"),
         "snowflake_private_key_file_pwd": None,
         "snowflake_passcode": None,
         "snowflake_passcode_in_password": False,
@@ -78,6 +78,6 @@ def test_snowflake_jwt_connection_kwargs(monkeypatch: pytest.MonkeyPatch) -> Non
 
     assert connection is not None
     assert captured_kwargs["authenticator"] == "SNOWFLAKE_JWT"
-    assert captured_kwargs["private_key_file"] == "/secrets/snowflake_private_key.p8"
+    assert captured_kwargs["private_key_file"] == str(PROJECT_ROOT / ".env.example")
     assert "password" not in captured_kwargs
     assert captured_kwargs["role"] == "RETAILIQ_APP_ROLE"

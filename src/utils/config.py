@@ -31,6 +31,9 @@ class AppConfig:
     google_application_credentials: str | None
     openai_api_key: str | None
     openai_model: str = "gpt-5-mini"
+    kafka_bootstrap_servers: str = "localhost:9094"
+    kafka_sales_topic: str = "retailiq.sales.events"
+    kafka_consumer_group: str = "retailiq-snowflake-loader"
 
     def missing(self, keys: Iterable[str]) -> list[str]:
         """Return required keys that are not configured."""
@@ -77,6 +80,9 @@ def get_config(env_file: str | Path | None = None) -> AppConfig:
         google_application_credentials=_read_env("GOOGLE_APPLICATION_CREDENTIALS"),
         openai_api_key=_read_env("OPENAI_API_KEY"),
         openai_model=_read_env("OPENAI_MODEL") or "gpt-5-mini",
+        kafka_bootstrap_servers=_read_env("KAFKA_BOOTSTRAP_SERVERS") or "localhost:9094",
+        kafka_sales_topic=_read_env("KAFKA_SALES_TOPIC") or "retailiq.sales.events",
+        kafka_consumer_group=_read_env("KAFKA_CONSUMER_GROUP") or "retailiq-snowflake-loader",
     )
 
 

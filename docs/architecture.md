@@ -17,6 +17,16 @@ Local CSV / GCS
     -> AI Retail Analyst
 ```
 
+Optional real-time streaming path:
+
+```text
+Sales event simulator
+    -> Kafka topic
+    -> Snowflake RAW.SALES_EVENTS
+    -> dbt MARTS.FACT_REALTIME_SALES
+    -> Streamlit Live Sales Stream
+```
+
 ```mermaid
 flowchart LR
     A["Walmart CSV files"] --> B["Python preparation"]
@@ -24,6 +34,9 @@ flowchart LR
     K --> F
     K --> L["dbt commands"]
     B --> C["Snowflake RAW"]
+    S["Kafka sales events"] --> T["Snowflake RAW.SALES_EVENTS"]
+    T --> U["dbt streaming mart"]
+    U --> H
     C --> D["dbt STAGING"]
     D --> E["dbt MARTS"]
     B --> F["Python ML workflows"]
@@ -58,6 +71,10 @@ dbt provides modular SQL transformations, lineage, tests, and documentation. Pha
 ### Orchestration
 
 Airflow is available as an optional local orchestration layer. The `retailiq_phase2_pipeline` DAG validates Walmart source files, prepares canonical CSVs, optionally uploads to GCS, loads Snowflake raw and ML tables, trains the baseline forecast model, generates ML outputs, and runs dbt marts/tests.
+
+### Streaming
+
+Kafka is available as an optional local streaming layer. A Python producer simulates point-of-sale events into `retailiq.sales.events`, and a Snowflake consumer validates event payloads before loading `RAW.SALES_EVENTS`. dbt promotes those events into `MARTS.FACT_REALTIME_SALES`, which powers the Live Sales Stream page.
 
 ### Machine Learning
 

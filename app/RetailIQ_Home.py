@@ -44,7 +44,7 @@ render_page_header(
     "RetailIQ",
     "Retail operations intelligence",
     "A Snowflake-backed retail command center for forecasting demand, spotting stockout exposure, detecting anomalies, and turning governed marts into executive answers.",
-    ["Snowflake warehouse", "dbt mart layer", "Forecast model", "Cloud Run live demo"],
+    ["Snowflake warehouse", "dbt mart layer", "Forecast model", "Kafka streaming", "Cloud Run live demo"],
 )
 
 metrics = load_data(fetch_executive_metrics, config)
@@ -92,6 +92,7 @@ with overview_col:
         - Snowflake schemas for raw, staging, marts, ML, and analytics layers
         - dbt transformations for governed analytics models
         - Python ML workflows for forecasts, risk scores, and anomaly flags
+        - Optional Kafka stream for live sales event ingestion
         - Streamlit app for executive and operator workflows
         """
     )
@@ -104,11 +105,12 @@ with architecture_col:
             ("Snowflake RAW", "Auditable landing tables for source data"),
             ("dbt STAGING", "Typed, cleaned, analytics-safe views"),
             ("dbt MARTS", "Sales, inventory, demand, forecast, and risk facts"),
+            ("Kafka Events", "Optional real-time sales stream into RAW.SALES_EVENTS"),
             ("ML Outputs", "Forecast, anomaly, and stockout scoring tables"),
             ("Streamlit", "Live business workflow and AI analyst interface"),
         ]
     )
-    st.info("Phase 2 adds Walmart prep, baseline ML outputs, and Snowflake-backed model marts.")
+    st.info("Phase 4 adds optional Kafka streaming for live sales event demos and warehouse-backed event health.")
 
 render_section_header("Warehouse Objects", "Live object inventory from Snowflake.")
 if platform_summary.empty:

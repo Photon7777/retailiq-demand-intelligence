@@ -18,6 +18,7 @@ This repository currently contains the Phase 3+ buildout: a professional project
 
 - **End-to-end data product**: raw Walmart data is prepared, loaded into Snowflake, transformed with dbt, scored with Python ML workflows, and served through Streamlit.
 - **Airflow orchestration**: an optional DAG coordinates source validation, data prep, Snowflake loads, model training, ML output generation, and dbt runs.
+- **Kafka streaming layer**: an optional local Kafka profile simulates live sales events, lands them in Snowflake, and promotes them through dbt.
 - **Cloud deployment**: the public app runs on Google Cloud Run with Docker, Secret Manager, and Snowflake key-pair authentication.
 - **Governed AI analyst**: OpenAI-generated analysis is constrained to approved Snowflake mart tables, read-only SQL, row limits, and visible query traceability.
 - **Operational retail workflows**: dashboards cover executive KPIs, forecast accuracy, stockout exposure, anomaly investigation, and data quality.
@@ -58,6 +59,7 @@ For a deeper narrative, see [docs/architecture.md](docs/architecture.md) and [do
 - **AI**: OpenAI API and LangChain
 - **DevOps**: Docker, Docker Compose, Google Cloud Run, and GitHub
 - **Orchestration**: Apache Airflow
+- **Streaming**: Kafka-compatible local broker with producer and Snowflake consumer
 - **Testing**: pytest
 
 ## Dataset
@@ -290,6 +292,21 @@ Open `http://localhost:8081`, sign in, and trigger `retailiq_phase2_pipeline`.
 
 See [orchestration/airflow/README.md](orchestration/airflow/README.md) for configuration, Snowflake authentication notes, and shutdown commands.
 
+## Kafka Streaming
+
+RetailIQ includes an optional local Kafka layer for live sales-event demos.
+
+```bash
+docker compose --profile streaming up -d kafka kafka-ui
+python -m src.streaming.sales_event_producer --events 250
+python -m src.streaming.snowflake_event_consumer --max-messages 250
+cd dbt_retailiq && dbt run --select stg_sales_events fact_realtime_sales && cd ..
+```
+
+Open `http://localhost:8082` for Kafka UI and open **Live Sales Stream** in Streamlit to inspect event health.
+
+See [docs/kafka_streaming.md](docs/kafka_streaming.md) for the full runbook.
+
 ## Deployment
 
 RetailIQ is deployment-ready for Google Cloud Run using the included `Dockerfile`.
@@ -347,7 +364,12 @@ See [cloud/cloud_run_deploy.md](cloud/cloud_run_deploy.md) for the full step-by-
 - Add model evaluation and explainability
 - Add richer deployment automation and CI/CD
 
-### Phase 4: Portfolio Polish
+### Phase 4: Streaming and Portfolio Polish
+
+- Add local Kafka broker, producer, and Snowflake consumer
+- Land live sales events in `RAW.SALES_EVENTS`
+- Promote streaming events through dbt into `MARTS.FACT_REALTIME_SALES`
+- Add Streamlit live sales stream monitoring
 
 - Add screenshots and architecture diagrams
 - Add sample business scenarios

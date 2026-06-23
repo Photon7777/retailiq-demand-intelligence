@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Iterator
 
 import snowflake.connector
@@ -18,6 +19,25 @@ logger = logging.getLogger(__name__)
 
 class SnowflakeConfigurationError(RuntimeError):
     """Raised when required Snowflake settings are missing."""
+
+
+def _resolve_private_key_file(private_key_file: str) -> str:
+    """Resolve local and container-style Snowflake private key paths."""
+    private_key_path = Path(private_key_file).expanduser()
+    if private_key_path.exists():
+        return str(private_key_path)
+
+    airflow_prefix = "/opt/airflow/retailiq/"
+    if private_key_file.startswith(airflow_prefix):
+        project_root = Path(__file__).resolve().parents[2]
+        local_path = project_root / private_key_file.removeprefix(airflow_prefix)
+        if local_path.exists():
+            return str(local_path)
+
+    raise SnowflakeConfigurationError(
+        "Snowflake private key file was not found. "
+        f"Set SNOWFLAKE_PRIVATE_KEY_FILE to a local path, such as {Path(__file__).resolve().parents[2] / 'secrets/snowflake/retailiq_airflow_key.p8'}."
+    )
 
 
 def get_snowflake_connection(config: AppConfig | None = None) -> SnowflakeConnection:
@@ -45,7 +65,7 @@ def get_snowflake_connection(config: AppConfig | None = None) -> SnowflakeConnec
     if config.snowflake_authenticator:
         connection_kwargs["authenticator"] = config.snowflake_authenticator
     if authenticator == "snowflake_jwt":
-        connection_kwargs["private_key_file"] = config.snowflake_private_key_file
+        connection_kwargs["private_key_file"] = _resolve_private_key_file(config.snowflake_private_key_file)
         if config.snowflake_private_key_file_pwd:
             connection_kwargs["private_key_file_pwd"] = config.snowflake_private_key_file_pwd
     elif config.snowflake_authenticator:

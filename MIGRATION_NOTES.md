@@ -32,6 +32,14 @@ Running log for moving RetailIQ from Snowflake to Databricks Free Edition.
 - **How I verified:** `SHOW WAREHOUSES` / `SHOW TASKS IN ACCOUNT` / `SHOW PIPES IN ACCOUNT`; `dbt debug` with no `--target` reports adapter `databricks`.
 - **Interview angle:** cost control is part of a migration: know what resumes compute, and make the cheap path the default.
 
+### 2026-12-16: A1, files landed and source manifest built
+- **What I did:** `databricks/sql/setup_catalog.sql` (catalog, five schemas, volume; re-runnable) run through the SQL Statements API. Uploaded the eight CSVs with `databricks fs cp` into one folder per source (`sales/`, `stores/`, `features/`, `inventory/`, `weather/`, `ml/demand_forecasts/`, `ml/sales_anomalies/`, `ml/stockout_risk/`); every remote size matches the local file byte for byte. `scripts/build_source_manifest.py` writes `data/source_manifest.json` (rows, distinct keys, measure sum, nulls, min/max date), uploaded to the volume root.
+- **What happened:** `fs cp` failed until each folder existed (`fs mkdir` first). The first manifest showed `Stockout_Risk_Score` summing to `inf`: 1,360 rows have `Available_Inventory = 0`, so the score divides by zero. Finite scores run from -47.7 to 718,716 (a ratio, not a 0-1 score).
+- **Fix:** the manifest sums finite values only and counts infinite ones in `measure_infinite`, which also keeps the JSON strict (no `Infinity` token). The ML output itself is out of scope.
+- **How I verified:** keys checked unique with no nulls for all eight sources (forecasts need `Horizon_Days` in the key: 421,570 day-0 rows + 3,331 day-7 rows); `tests/test_source_manifest.py` covers duplicate keys, a null and an `inf`.
+- **Open for A2:** how does Auto Loader's CSV reader treat the literal `inf` in that column? Check what lands in Bronze (value, null, or `_rescued_data`) before trusting the sum.
+- **Interview angle:** control totals caught a divide-by-zero in an upstream model output before any pipeline code ran.
+
 ## Dialect differences (Snowflake -> Databricks)
 | Model | Snowflake SQL | Problem on Databricks | Fix |
 |---|---|---|---|
@@ -39,3 +47,11 @@ Running log for moving RetailIQ from Snowflake to Databricks Free Edition.
 ## Numbers
 | Table | Source rows | Bronze rows | Silver/Gold rows | Recon status | Run time |
 |---|---|---|---|---|---|
+| sales | 421,570 | | | | |
+| inventory | 421,570 | | | | |
+| features | 8,190 | | | | |
+| weather | 8,190 | | | | |
+| stores | 45 | | | | |
+| ml/demand_forecasts | 424,901 | | | | |
+| ml/sales_anomalies | 421,570 | | | | |
+| ml/stockout_risk | 421,570 | | | | |

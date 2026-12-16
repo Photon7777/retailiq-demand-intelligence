@@ -1,0 +1,135 @@
+{
+  "built_at": "2026-12-16T20:14:16+00:00",
+  "sources": {
+    "sales": {
+      "file": "sales.csv",
+      "row_count": 421570,
+      "key_columns": [
+        "Store",
+        "Dept",
+        "Date"
+      ],
+      "distinct_keys": 421570,
+      "measure": "Weekly_Sales",
+      "measure_sum": 6737218987.11,
+      "measure_nulls": 0,
+      "measure_infinite": 0,
+      "date_column": "Date",
+      "min_date": "2010-02-05",
+      "max_date": "2012-10-26"
+    },
+    "inventory": {
+      "file": "inventory.csv",
+      "row_count": 421570,
+      "key_columns": [
+        "Store",
+        "Dept",
+        "Date"
+      ],
+      "distinct_keys": 421570,
+      "measure": "Available_Inventory",
+      "measure_sum": 7703827737.21,
+      "measure_nulls": 0,
+      "measure_infinite": 0,
+      "date_column": "Date",
+      "min_date": "2010-02-05",
+      "max_date": "2012-10-26"
+    },
+    "features": {
+      "file": "features.csv",
+      "row_count": 8190,
+      "key_columns": [
+        "Store",
+        "Date"
+      ],
+      "distinct_keys": 8190,
+      "measure": "Fuel_Price",
+      "measure_sum": 27895.073,
+      "measure_nulls": 0,
+      "measure_infinite": 0,
+      "date_column": "Date",
+      "min_date": "2010-02-05",
+      "max_date": "2013-07-26"
+    },
+    "weather": {
+      "file": "weather.csv",
+      "row_count": 8190,
+      "key_columns": [
+        "Store",
+        "Date"
+      ],
+      "distinct_keys": 8190,
+      "measure": "Precipitation",
+      "measure_sum": 782.38,
+      "measure_nulls": 0,
+      "measure_infinite": 0,
+      "date_column": "Date",
+      "min_date": "2010-02-05",
+      "max_date": "2013-07-26"
+    },
+    "stores": {
+      "file": "stores.csv",
+      "row_count": 45,
+      "key_columns": [
+        "Store"
+      ],
+      "distinct_keys": 45,
+      "measure": "Size",
+      "measure_sum": 5862942.0,
+      "measure_nulls": 0,
+      "measure_infinite": 0
+    },
+    "ml/demand_forecasts": {
+      "file": "demand_forecasts.csv",
+      "row_count": 424901,
+      "key_columns": [
+        "Store",
+        "Dept",
+        "Forecast_Date",
+        "Horizon_Days"
+      ],
+      "distinct_keys": 424901,
+      "measure": "Predicted_Demand",
+      "measure_sum": 6803293709.58,
+      "measure_nulls": 0,
+      "measure_infinite": 0,
+      "date_column": "Forecast_Date",
+      "min_date": "2010-02-05",
+      "max_date": "2012-11-02"
+    },
+    "ml/sales_anomalies": {
+      "file": "sales_anomalies.csv",
+      "row_count": 421570,
+      "key_columns": [
+        "Store",
+        "Dept",
+        "Sales_Date"
+      ],
+      "distinct_keys": 421570,
+      "measure": "Weekly_Sales",
+      "measure_sum": 6737218987.11,
+      "measure_nulls": 0,
+      "measure_infinite": 0,
+      "date_column": "Sales_Date",
+      "min_date": "2010-02-05",
+      "max_date": "2012-10-26"
+    },
+    "ml/stockout_risk": {
+      "file": "stockout_risk.csv",
+      "row_count": 421570,
+      "key_columns": [
+        "Store",
+        "Dept",
+        "Risk_Date"
+      ],
+      "distinct_keys": 421570,
+      "measure": "Stockout_Risk_Score",
+      "measure_sum": 7389168.8748,
+      "measure_nulls": 0,
+      "measure_infinite": 1360,
+      "date_column": "Risk_Date",
+      "min_date": "2010-02-05",
+      "max_date": "2012-10-26"
+    }
+  }
+}

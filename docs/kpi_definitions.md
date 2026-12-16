@@ -28,7 +28,7 @@ forecast_error = actual_demand - predicted_demand
 
 Positive error means the model under-forecasted demand. Negative error means it over-forecasted demand.
 
-## Stockout Risk
+## Inventory Risk
 
 Stockout risk measures whether predicted demand may exceed available inventory.
 
@@ -52,4 +52,3 @@ Anomaly count is the number of store-department-week records flagged as unusual 
 ```text
 anomaly_count = count(records where is_anomaly = true)
 ```
-

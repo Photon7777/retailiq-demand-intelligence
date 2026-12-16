@@ -15,12 +15,36 @@ if str(ROOT_DIR) not in sys.path:
 from src.ai.retail_analyst_agent import AnalystResponse, answer_business_question  # noqa: E402
 from src.app_support.streamlit_helpers import (  # noqa: E402
     apply_global_styles,
+    render_command_strip,
     render_empty_state,
     render_metric_cards,
     render_page_header,
     render_section_header,
     render_sidebar,
 )
+
+SUGGESTED_QUESTION_GROUPS = {
+    "Executive readout": [
+        "What are total sales and how many stores are represented?",
+        "Which stores have the highest sales?",
+        "Which departments have the highest sales?",
+    ],
+    "Demand planning": [
+        "How accurate is the demand forecast?",
+        "Which realtime demand signals should affect the forecast?",
+        "Show the strongest live demand signals by store and department.",
+    ],
+    "Inventory and anomalies": [
+        "Summarize stockout risk by category.",
+        "Which rows have the highest stockout risk?",
+        "Summarize sales anomalies by severity.",
+    ],
+    "Live operations": [
+        "Summarize the live Kafka sales stream.",
+        "How many live sales events have been loaded?",
+        "Which stores are active in the live stream?",
+    ],
+}
 
 st.set_page_config(page_title="AI Retail Analyst", layout="wide")
 apply_global_styles()
@@ -56,21 +80,23 @@ render_metric_cards(
     ]
 )
 
+render_command_strip(
+    [
+        ("Sales", "Executive readout", "Revenue, stores, departments, and high-level movement.", "lime"),
+        ("Forecast", "Demand planning", "Forecast accuracy plus realtime demand signal questions.", "cobalt"),
+        ("Ops", "Risk and anomalies", "Stockout exposure and sales exceptions.", "citrus"),
+        ("Live", "Kafka stream", "Fresh event volume and active store-department signals.", "mint"),
+    ]
+)
+
 question_col, guide_col = st.columns([1.25, 0.85])
 with question_col:
     render_section_header("Ask RetailIQ", "Questions are translated into governed Snowflake SQL.")
     with st.container(border=True):
+        question_group = st.selectbox("Question group", list(SUGGESTED_QUESTION_GROUPS))
         suggested_question = st.selectbox(
             "Suggested question",
-            [
-                "What are total sales and how many stores are represented?",
-                "Which stores have the highest sales?",
-                "How accurate is the demand forecast?",
-                "Which departments have the highest sales?",
-                "Summarize stockout risk by category.",
-                "Which rows have the highest stockout risk?",
-                "Summarize sales anomalies by severity.",
-            ],
+            SUGGESTED_QUESTION_GROUPS[question_group],
         )
         question = st.text_area(
             "Business question",
@@ -89,6 +115,7 @@ with guide_col:
         - Uses approved `MARTS` tables only
         - Blocks writes, DDL, account metadata, and multi-statement SQL
         - Adds result limits for detail queries
+        - Includes batch, ML, and realtime streaming marts
         - Shows generated SQL and result preview every time
         """
     )

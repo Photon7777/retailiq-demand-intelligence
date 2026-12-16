@@ -28,7 +28,7 @@ Expected forecast output contract:
 | `prediction_interval_upper` | Upper prediction interval |
 | `model_version` | Model version or training run identifier |
 
-## Stockout Risk
+## Inventory Risk
 
 Stockout risk will use forecasted demand and available inventory:
 

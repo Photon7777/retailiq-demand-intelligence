@@ -32,6 +32,7 @@ from src.app_support.streamlit_helpers import (  # noqa: E402
 )
 from src.utils.snowflake_queries import (  # noqa: E402
     fetch_recent_sales_events,
+    fetch_realtime_demand_signal_metrics,
     fetch_streaming_sales_metrics,
     fetch_streaming_sales_trend,
 )
@@ -67,22 +68,24 @@ config = render_sidebar()
 render_page_header(
     "Live Sales Stream",
     "Kafka event layer",
-    "A local Kafka stream that simulates point-of-sale events and lands them in Snowflake for near-real-time operational monitoring.",
-    ["Kafka", "RAW.SALES_EVENTS", "dbt streaming mart", "Snowflake-backed"],
+    "An automated local Kafka stream that simulates point-of-sale events, lands them in Snowflake, and feeds a weekly realtime demand signal.",
+    ["Kafka services", "RAW.SALES_EVENTS", "FACT_REALTIME_DEMAND_SIGNAL", "Forecast bridge"],
 )
 
 metrics = load_data(fetch_streaming_sales_metrics, config, loading_message="Loading streaming sales metrics...")
+signal_metrics = load_data(fetch_realtime_demand_signal_metrics, config, loading_message="Loading realtime demand signal...")
 trend = load_data(fetch_streaming_sales_trend, config, loading_message="Loading event trend...")
 recent_events = load_data(fetch_recent_sales_events, config, limit=150, loading_message="Loading recent sales events...")
 
 metric_values = metrics.iloc[0] if not metrics.empty else {}
+signal_values = signal_metrics.iloc[0] if not signal_metrics.empty else {}
 latest_event = _format_timestamp(metric_values.get("latest_event_time"))
 
 render_metric_cards(
     [
         {"label": "Stream Events", "value": format_number(metric_values.get("event_count")), "helper": metric_values.get("source_object", "Kafka landing table"), "tone": "lime"},
         {"label": "Streaming Sales", "value": format_compact_currency(metric_values.get("streaming_sales")), "helper": "Sum of event sales", "tone": "blue"},
-        {"label": "Units Sold", "value": format_number(metric_values.get("units_sold")), "helper": "Event-level units", "tone": "mint"},
+        {"label": "Demand Signals", "value": format_number(signal_values.get("signal_rows")), "helper": "Weekly store-dept rows", "tone": "mint"},
         {"label": "Latest Event", "value": latest_event, "helper": "Converted to Eastern Time", "tone": "amber"},
     ]
 )
@@ -90,9 +93,10 @@ render_metric_cards(
 render_status_grid(
     [
         ("Broker", "Kafka profile"),
-        ("Producer", "Sales simulator"),
-        ("Consumer", "Snowflake loader"),
+        ("Producer", "Auto sales simulator"),
+        ("Consumer", "Auto Snowflake loader"),
         ("Mart", "FACT_REALTIME_SALES"),
+        ("Signal", "FACT_REALTIME_DEMAND_SIGNAL"),
     ]
 )
 
@@ -104,7 +108,8 @@ render_pipeline_rail(
         ("Consumer", "Validated JSON batches written with write_pandas"),
         ("Snowflake RAW", "Auditable RAW.SALES_EVENTS landing table"),
         ("dbt mart", "FACT_REALTIME_SALES typed for dashboards"),
-        ("Streamlit", "Event health, trend, and drilldown views"),
+        ("Demand signal", "Weekly store-department signal for forecast adjustment"),
+        ("Streamlit", "Event health, trend, forecast bridge, and drilldown views"),
     ]
 )
 
@@ -122,13 +127,12 @@ with trend_col:
 with runbook_col:
     render_section_header("Local Runbook", "Commands for a controlled streaming demo.")
     st.code(
-        """docker compose --profile streaming up -d kafka kafka-ui
-python -m src.streaming.sales_event_producer --events 250
-python -m src.streaming.snowflake_event_consumer --max-messages 250
-cd dbt_retailiq && dbt run --select stg_sales_events fact_realtime_sales""",
+        """docker compose --profile streaming up -d kafka kafka-ui kafka-producer kafka-consumer
+cd dbt_retailiq
+dbt run --select stg_sales_events fact_realtime_sales fact_realtime_demand_signal""",
         language="bash",
     )
-    st.caption("Kafka UI runs locally at http://localhost:8082 when the streaming profile is active.")
+    st.caption("Kafka UI runs locally at http://localhost:8082. Stop the automated services with docker compose --profile streaming down.")
 
 tab_events, tab_notes = st.tabs(["Recent Events", "Operating Notes"])
 
@@ -149,6 +153,6 @@ with tab_notes:
         [
             ("Real-time signal", "Shows how live sales events can update operational monitoring without waiting for the daily batch cycle."),
             ("Warehouse governed", "Events still land in Snowflake and are promoted through dbt, keeping the analytics contract consistent."),
-            ("Portfolio scope", "The local broker keeps costs low while demonstrating the same producer-consumer pattern used in cloud streaming systems."),
+            ("Forecast bridge", "The weekly realtime demand signal can lift baseline forecasts on the Demand Planner page."),
         ]
     )

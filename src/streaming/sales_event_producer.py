@@ -94,6 +94,34 @@ def publish_events(
     return delivered
 
 
+def publish_continuously(
+    *,
+    bootstrap_servers: str,
+    topic: str,
+    source_file: Path,
+    event_count: int,
+    interval_seconds: float,
+    pause_seconds: float,
+    seed: int | None = None,
+) -> None:
+    """Publish batches forever for local streaming demos."""
+    batch_index = 0
+    while True:
+        batch_seed = None if seed is None else seed + batch_index
+        delivered = publish_events(
+            bootstrap_servers=bootstrap_servers,
+            topic=topic,
+            source_file=source_file,
+            event_count=event_count,
+            interval_seconds=interval_seconds,
+            seed=batch_seed,
+        )
+        logger.info("Published automated batch %s with %s sales event(s)", batch_index + 1, delivered)
+        batch_index += 1
+        if pause_seconds > 0:
+            time.sleep(pause_seconds)
+
+
 def parse_args() -> argparse.Namespace:
     config = get_config()
     parser = argparse.ArgumentParser(description="Publish simulated RetailIQ sales events to Kafka.")
@@ -102,6 +130,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--source-file", type=Path, default=Path("data/processed/walmart/sales.csv"))
     parser.add_argument("--events", type=int, default=100)
     parser.add_argument("--interval-seconds", type=float, default=0.05)
+    parser.add_argument("--continuous", action="store_true", help="Keep publishing event batches until the process is stopped.")
+    parser.add_argument("--pause-seconds", type=float, default=30.0, help="Sleep time between continuous batches.")
     parser.add_argument("--seed", type=int, default=42)
     return parser.parse_args()
 
@@ -109,6 +139,18 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s - %(message)s")
     args = parse_args()
+    if args.continuous:
+        publish_continuously(
+            bootstrap_servers=args.bootstrap_servers,
+            topic=args.topic,
+            source_file=args.source_file,
+            event_count=args.events,
+            interval_seconds=args.interval_seconds,
+            pause_seconds=args.pause_seconds,
+            seed=args.seed,
+        )
+        return
+
     delivered = publish_events(
         bootstrap_servers=args.bootstrap_servers,
         topic=args.topic,
@@ -122,4 +164,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

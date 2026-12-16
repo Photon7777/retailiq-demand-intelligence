@@ -21,6 +21,7 @@ from src.app_support.streamlit_helpers import (  # noqa: E402
     format_number,
     load_data,
     render_action_cards,
+    render_command_strip,
     render_empty_state,
     render_metric_cards,
     render_page_header,
@@ -59,8 +60,8 @@ config = render_sidebar()
 render_page_header(
     "Pipeline Health",
     "Orchestration command center",
-    "A Snowflake-backed control view for raw ingestion, dbt models, ML outputs, and freshness signals.",
-    ["Airflow DAG", "Snowflake metadata", "dbt readiness", "ML outputs"],
+    "A Snowflake-backed control view for the daily Airflow batch path, Kafka streaming path, dbt models, ML outputs, and freshness signals.",
+    ["Airflow daily 6 AM ET", "Kafka services", "Snowflake metadata", "dbt readiness"],
 )
 
 health = load_data(fetch_pipeline_health, config, loading_message="Checking pipeline objects in Snowflake...")
@@ -124,15 +125,45 @@ render_status_grid(
     ]
 )
 
-render_section_header("Refresh Path", "The local Airflow DAG updates these Snowflake-backed product layers.")
+render_section_header("Operating Modes", "How RetailIQ stays fresh without manual one-off commands.")
+render_command_strip(
+    [
+        (
+            "Airflow",
+            "Daily batch refresh",
+            "The Phase 2 DAG is scheduled for 6 AM Eastern and can still be triggered manually for demos.",
+            "lime",
+        ),
+        (
+            "Kafka",
+            "Continuous local stream",
+            "Producer and consumer services can run in Docker to keep RAW.SALES_EVENTS moving.",
+            "cobalt",
+        ),
+        (
+            "dbt",
+            "Governed promotion",
+            "Batch, ML, and streaming objects are promoted into MARTS for consistent app access.",
+            "citrus",
+        ),
+        (
+            "Streamlit",
+            "Cached read model",
+            "Pages query compact Snowflake summaries and expose a manual cache refresh when needed.",
+            "rose",
+        ),
+    ]
+)
+
+render_section_header("Refresh Path", "The local Airflow DAG and streaming services update these Snowflake-backed product layers.")
 render_pipeline_rail(
     [
         ("Source validation", "Confirm Walmart sales, store, and feature files"),
         ("Data preparation", "Create canonical sales, inventory, and weather files"),
         ("Raw Snowflake load", "Refresh RAW tables with repeatable truncation"),
-        ("Kafka stream", "Optionally land live sales events into RAW.SALES_EVENTS"),
+        ("Kafka stream", "Continuously land live sales events into RAW.SALES_EVENTS"),
         ("Model scoring", "Train forecast model and generate ML outputs"),
-        ("dbt build", "Promote raw and ML tables into governed marts"),
+        ("dbt build", "Promote raw, streaming, and ML tables into governed marts"),
         ("Streamlit serve", "Read compact mart and metadata queries"),
     ]
 )
@@ -187,7 +218,7 @@ with tab_objects:
     st.dataframe(object_view, use_container_width=True, hide_index=True)
 
 with tab_quality:
-    render_section_header("Data Quality Signals", "Current warehouse object checks used by the Data Quality page.")
+    render_section_header("Data Health Signals", "Current warehouse object checks used by the Data Health page.")
     if quality.empty:
         render_empty_state("No quality checks", "Quality checks will appear after Snowflake metadata is available.")
     else:
@@ -200,8 +231,9 @@ with tab_runbook:
     render_section_header("Operational Notes", "How to refresh and validate the pipeline locally.")
     render_action_cards(
         [
-            ("Airflow trigger", "Open localhost:8081, trigger retailiq_phase2_pipeline, and watch the grid until dbt_test_marts succeeds."),
-            ("Snowflake check", "Confirm RAW, ML, and MARTS objects have fresh last_altered timestamps and non-zero row counts."),
+            ("Airflow schedule", "Keep the DAG unpaused and Airflow will run retailiq_phase2_pipeline every day at 6:00 AM Eastern Time."),
+            ("Kafka services", "Run the streaming Docker profile with producer and consumer services when you want continuous live sales events."),
+            ("Snowflake check", "Confirm RAW, streaming, ML, and MARTS objects have fresh last_altered timestamps and non-zero row counts."),
             ("Public app refresh", "After a successful run, use Refresh data in the sidebar so Streamlit clears cached Snowflake results."),
         ]
     )

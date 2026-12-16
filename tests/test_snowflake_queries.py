@@ -55,6 +55,7 @@ def test_pipeline_health_tracks_core_layers() -> None:
     assert ("STAGING", "STG_SALES") in tracked_objects
     assert ("STAGING", "STG_SALES_EVENTS") in tracked_objects
     assert ("MARTS", "FACT_REALTIME_SALES") in tracked_objects
+    assert ("MARTS", "FACT_REALTIME_DEMAND_SIGNAL") in tracked_objects
     assert ("MARTS", "FACT_FORECAST") in tracked_objects
     assert ("MARTS", "FACT_STOCKOUT_RISK") in tracked_objects
     assert ("ML", "DEMAND_FORECASTS") in tracked_objects

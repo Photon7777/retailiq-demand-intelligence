@@ -99,8 +99,8 @@ Recommended demo path:
 
 1. Start on the live home page and explain the Snowflake-backed command center.
 2. Open **Executive Overview** to show sales, store coverage, and risk KPIs.
-3. Open **Demand Forecasting** to show forecast quality, filters, and model output marts.
-4. Open **Stockout Risk** and **Anomaly Center** to show operational model outputs.
+3. Open **Demand Planner** to show forecast quality, filters, and model output marts.
+4. Open **Inventory Risk** and **Sales Anomalies** to show operational model outputs.
 5. Open **Pipeline Health** to show Snowflake object freshness, row counts, and pipeline readiness.
 6. Open **AI Retail Analyst** and ask a governed business question.
 7. Close with the repository structure, tests, and deployment guide.

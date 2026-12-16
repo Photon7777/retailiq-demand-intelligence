@@ -43,6 +43,9 @@ def _resolve_private_key_file(private_key_file: str) -> str:
 def get_snowflake_connection(config: AppConfig | None = None) -> SnowflakeConnection:
     """Create a reusable Snowflake connection from environment configuration."""
     config = config or get_config()
+    if config.demo_mode:
+        raise SnowflakeConfigurationError("Demo mode is active. Snowflake connections are disabled.")
+
     missing = config.missing(SNOWFLAKE_REQUIRED_CONFIG)
     authenticator = (config.snowflake_authenticator or "snowflake").lower()
     if authenticator == "snowflake_jwt" and not config.snowflake_private_key_file:
@@ -97,6 +100,10 @@ def snowflake_connection(config: AppConfig | None = None) -> Iterator[SnowflakeC
 
 def test_snowflake_connection(config: AppConfig | None = None) -> tuple[bool, str]:
     """Return a lightweight connection status tuple for the Streamlit app."""
+    config = config or get_config()
+    if config.demo_mode:
+        return True, "Demo mode active. Snowflake is not queried."
+
     try:
         with snowflake_connection(config) as connection:
             with connection.cursor() as cursor:

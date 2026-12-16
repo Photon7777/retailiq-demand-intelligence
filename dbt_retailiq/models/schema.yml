@@ -299,3 +299,22 @@ models:
       - name: sales_amount
         tests:
           - not_null
+
+  - name: fact_realtime_demand_signal
+    description: Weekly store-department demand signal aggregated from Kafka-backed sales events.
+    columns:
+      - name: store_id
+        tests:
+          - not_null
+      - name: dept_id
+        tests:
+          - not_null
+      - name: demand_week
+        tests:
+          - not_null
+      - name: event_count
+        tests:
+          - not_null
+      - name: realtime_sales_amount
+        tests:
+          - not_null

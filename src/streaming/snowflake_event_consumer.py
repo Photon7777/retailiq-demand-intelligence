@@ -198,12 +198,13 @@ def main() -> None:
     passcode = args.snowflake_passcode
     if args.prompt_passcode:
         passcode = getpass("Snowflake MFA code: ")
+    max_messages = None if args.max_messages <= 0 else args.max_messages
     consume_sales_events(
         bootstrap_servers=args.bootstrap_servers,
         topic=args.topic,
         group_id=args.group_id,
         batch_size=args.batch_size,
-        max_messages=args.max_messages,
+        max_messages=max_messages,
         poll_timeout_seconds=args.poll_timeout_seconds,
         snowflake_passcode=passcode,
         truncate_first=args.truncate_first,

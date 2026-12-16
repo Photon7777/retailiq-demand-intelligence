@@ -34,6 +34,7 @@ EXPECTED_PIPELINE_OBJECTS: tuple[tuple[str, str, str, str], ...] = (
     ("MARTS", "FACT_INVENTORY", "dbt marts", "Inventory fact table"),
     ("MARTS", "FACT_DEMAND", "dbt marts", "Demand and inventory fact table"),
     ("MARTS", "FACT_REALTIME_SALES", "Streaming marts", "Real-time sales event fact table"),
+    ("MARTS", "FACT_REALTIME_DEMAND_SIGNAL", "Streaming marts", "Weekly demand signal from real-time sales events"),
     ("MARTS", "FACT_FORECAST", "Model marts", "Forecast fact table"),
     ("MARTS", "FACT_STOCKOUT_RISK", "Model marts", "Stockout risk fact table"),
     ("MARTS", "FACT_ANOMALIES", "Model marts", "Anomaly fact table"),
@@ -390,6 +391,94 @@ def _forecast_where_clause(
     return clause, params
 
 
+def _forecast_adjustment_where_clause(
+    store_id: int | None = None,
+    dept_id: int | None = None,
+    horizon_days: int | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Build safe forecast filters for queries using a forecast table alias."""
+    conditions: list[str] = []
+    params: dict[str, Any] = {}
+    if store_id is not None:
+        conditions.append("f.store_id = %(store_id)s")
+        params["store_id"] = int(store_id)
+    if dept_id is not None:
+        conditions.append("f.dept_id = %(dept_id)s")
+        params["dept_id"] = int(dept_id)
+    if horizon_days is not None:
+        conditions.append("f.horizon_days = %(horizon_days)s")
+        params["horizon_days"] = int(horizon_days)
+    clause = f"where {' and '.join(conditions)}" if conditions else ""
+    return clause, params
+
+
+def _forecast_adjustment_cte(config: AppConfig | None = None, where_clause: str = "") -> str:
+    """Return the Snowflake CTE used to blend forecasts with the realtime demand signal."""
+    fact_forecast = qualified_table("MARTS", "FACT_FORECAST", config)
+    realtime_signal = qualified_table("MARTS", "FACT_REALTIME_DEMAND_SIGNAL", config)
+    return f"""
+        with forecast_base as (
+            select
+                f.store_id,
+                f.dept_id,
+                f.forecast_date,
+                f.horizon_days,
+                f.predicted_demand,
+                f.actual_demand,
+                f.model_version
+            from {fact_forecast} as f
+            {where_clause}
+            qualify row_number() over (
+                partition by f.store_id, f.dept_id, f.horizon_days
+                order by f.forecast_date desc
+            ) = 1
+        ),
+        latest_signal as (
+            select
+                store_id,
+                dept_id,
+                demand_week,
+                event_count,
+                units_sold,
+                realtime_sales_amount,
+                latest_event_time
+            from {realtime_signal}
+            qualify row_number() over (
+                partition by store_id, dept_id
+                order by demand_week desc, latest_event_time desc
+            ) = 1
+        ),
+        adjusted as (
+            select
+                f.store_id,
+                f.dept_id,
+                f.forecast_date,
+                f.horizon_days,
+                f.predicted_demand as baseline_predicted_demand,
+                f.actual_demand,
+                f.model_version,
+                s.demand_week as signal_week,
+                coalesce(s.event_count, 0) as event_count,
+                coalesce(s.units_sold, 0) as units_sold,
+                coalesce(s.realtime_sales_amount, 0) as realtime_sales_signal,
+                s.latest_event_time,
+                least(
+                    coalesce(s.realtime_sales_amount, 0),
+                    greatest(coalesce(f.predicted_demand, 0) * 0.35, 0)
+                ) as live_adjustment,
+                coalesce(f.predicted_demand, 0)
+                    + least(
+                        coalesce(s.realtime_sales_amount, 0),
+                        greatest(coalesce(f.predicted_demand, 0) * 0.35, 0)
+                    ) as live_adjusted_demand
+            from forecast_base as f
+            left join latest_signal as s
+                on f.store_id = s.store_id
+                and f.dept_id = s.dept_id
+        )
+    """
+
+
 def fetch_forecast_filter_options(config: AppConfig | None = None) -> pd.DataFrame:
     """Fetch compact filter options for the forecasting page."""
     if object_exists("MARTS", "FACT_FORECAST", config):
@@ -571,6 +660,142 @@ def fetch_forecast_detail(
         from {fact_forecast}
         {where_clause}
         order by forecast_date desc, absolute_error desc nulls last, store_id, dept_id
+        limit %(limit)s
+        """,
+        config=config,
+        params=params,
+    )
+
+
+def fetch_realtime_demand_signal_metrics(config: AppConfig | None = None) -> pd.DataFrame:
+    """Fetch weekly realtime demand signal coverage from the streaming mart."""
+    if not object_exists("MARTS", "FACT_REALTIME_DEMAND_SIGNAL", config):
+        return pd.DataFrame(
+            [
+                {
+                    "signal_rows": 0,
+                    "event_count": 0,
+                    "units_sold": 0,
+                    "realtime_sales_amount": 0.0,
+                    "active_stores": 0,
+                    "active_departments": 0,
+                    "latest_event_time": pd.NaT,
+                }
+            ]
+        )
+
+    realtime_signal = qualified_table("MARTS", "FACT_REALTIME_DEMAND_SIGNAL", config)
+    return run_query(
+        f"""
+        select
+            count(*) as signal_rows,
+            coalesce(sum(event_count), 0) as event_count,
+            coalesce(sum(units_sold), 0) as units_sold,
+            coalesce(sum(realtime_sales_amount), 0) as realtime_sales_amount,
+            count(distinct store_id) as active_stores,
+            count(distinct dept_id) as active_departments,
+            max(latest_event_time) as latest_event_time
+        from {realtime_signal}
+        """,
+        config=config,
+    )
+
+
+def fetch_forecast_adjustment_metrics(
+    config: AppConfig | None = None,
+    store_id: int | None = None,
+    dept_id: int | None = None,
+    horizon_days: int | None = 0,
+) -> pd.DataFrame:
+    """Fetch baseline-vs-live-adjusted forecast summary metrics."""
+    if not object_exists("MARTS", "FACT_FORECAST", config) or not object_exists("MARTS", "FACT_REALTIME_DEMAND_SIGNAL", config):
+        return pd.DataFrame()
+
+    where_clause, params = _forecast_adjustment_where_clause(store_id, dept_id, horizon_days)
+    adjustment_cte = _forecast_adjustment_cte(config, where_clause)
+    return run_query(
+        f"""
+        {adjustment_cte}
+        select
+            coalesce(sum(baseline_predicted_demand), 0) as baseline_predicted_demand,
+            coalesce(sum(live_adjustment), 0) as live_adjustment,
+            coalesce(sum(live_adjusted_demand), 0) as live_adjusted_demand,
+            coalesce(sum(realtime_sales_signal), 0) as realtime_sales_signal,
+            count(*) as forecast_rows,
+            count_if(event_count > 0) as signal_rows,
+            max(latest_event_time) as latest_signal_time
+        from adjusted
+        """,
+        config=config,
+        params=params,
+    )
+
+
+def fetch_forecast_adjustment_trend(
+    config: AppConfig | None = None,
+    store_id: int | None = None,
+    dept_id: int | None = None,
+    horizon_days: int | None = 0,
+) -> pd.DataFrame:
+    """Fetch trend data comparing baseline forecast to live-adjusted forecast."""
+    if not object_exists("MARTS", "FACT_FORECAST", config) or not object_exists("MARTS", "FACT_REALTIME_DEMAND_SIGNAL", config):
+        return pd.DataFrame()
+
+    where_clause, params = _forecast_adjustment_where_clause(store_id, dept_id, horizon_days)
+    adjustment_cte = _forecast_adjustment_cte(config, where_clause)
+    return run_query(
+        f"""
+        {adjustment_cte}
+        select
+            forecast_date,
+            sum(baseline_predicted_demand) as baseline_predicted_demand,
+            sum(live_adjustment) as live_adjustment,
+            sum(live_adjusted_demand) as live_adjusted_demand,
+            sum(actual_demand) as actual_demand,
+            sum(realtime_sales_signal) as realtime_sales_signal,
+            count(*) as forecast_rows,
+            count_if(event_count > 0) as signal_rows
+        from adjusted
+        group by forecast_date
+        order by forecast_date
+        """,
+        config=config,
+        params=params,
+    )
+
+
+def fetch_forecast_adjustment_detail(
+    config: AppConfig | None = None,
+    store_id: int | None = None,
+    dept_id: int | None = None,
+    horizon_days: int | None = 0,
+    limit: int = 250,
+) -> pd.DataFrame:
+    """Fetch store-department rows where realtime signals affect the forecast."""
+    if not object_exists("MARTS", "FACT_FORECAST", config) or not object_exists("MARTS", "FACT_REALTIME_DEMAND_SIGNAL", config):
+        return pd.DataFrame()
+
+    where_clause, params = _forecast_adjustment_where_clause(store_id, dept_id, horizon_days)
+    params["limit"] = int(limit)
+    adjustment_cte = _forecast_adjustment_cte(config, where_clause)
+    return run_query(
+        f"""
+        {adjustment_cte}
+        select
+            forecast_date,
+            store_id,
+            dept_id,
+            horizon_days,
+            baseline_predicted_demand,
+            realtime_sales_signal,
+            live_adjustment,
+            live_adjusted_demand,
+            event_count,
+            signal_week,
+            latest_event_time,
+            model_version
+        from adjusted
+        order by live_adjustment desc, realtime_sales_signal desc, store_id, dept_id
         limit %(limit)s
         """,
         config=config,

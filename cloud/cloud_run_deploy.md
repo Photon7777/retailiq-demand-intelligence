@@ -193,9 +193,9 @@ gcloud run services logs read retailiq-demand-intelligence \
 In the app:
 
 - Open **Executive Overview** and confirm metrics render.
-- Open **Demand Forecasting** and confirm the store/department filters respond.
-- Open **Stockout Risk** and confirm the risk table loads.
-- Open **Data Quality** and confirm table health renders.
+- Open **Demand Planner** and confirm the store/department filters respond.
+- Open **Inventory Risk** and confirm the risk table loads.
+- Open **Data Health** and confirm table health renders.
 
 ## 9. Update Or Redeploy
 

@@ -460,12 +460,85 @@ def apply_global_styles() -> None:
             margin: 0.38rem 0 0;
         }
 
+        .retailiq-command-strip {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.65rem;
+            margin: 0.7rem 0 1rem;
+        }
+
+        .retailiq-command-item {
+            border: 1px solid var(--retailiq-line);
+            border-radius: 8px;
+            padding: 0.8rem 0.85rem;
+            min-height: 116px;
+            background:
+                linear-gradient(135deg, rgba(183, 243, 75, 0.08), transparent 42%),
+                linear-gradient(180deg, rgba(22, 26, 21, 0.9), rgba(8, 10, 8, 0.9));
+        }
+
+        .retailiq-command-kicker {
+            color: var(--retailiq-lime);
+            font-size: 0.7rem;
+            font-weight: 780;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .retailiq-command-title {
+            color: var(--retailiq-text);
+            font-size: 1rem;
+            font-weight: 780;
+            margin-top: 0.34rem;
+        }
+
+        .retailiq-command-body {
+            color: var(--retailiq-muted);
+            font-size: 0.78rem;
+            line-height: 1.38;
+            margin-top: 0.28rem;
+        }
+
+        .retailiq-command-item[data-tone="cobalt"] .retailiq-command-kicker { color: var(--retailiq-cobalt); }
+        .retailiq-command-item[data-tone="citrus"] .retailiq-command-kicker { color: var(--retailiq-citrus); }
+        .retailiq-command-item[data-tone="rose"] .retailiq-command-kicker { color: var(--retailiq-rose); }
+        .retailiq-command-item[data-tone="mint"] .retailiq-command-kicker { color: var(--retailiq-mint); }
+
+        .retailiq-workflow-map {
+            display: grid;
+            gap: 0.45rem;
+            margin: 0.7rem 0 1rem;
+        }
+
+        .retailiq-workflow-row {
+            border: 1px solid rgba(238, 241, 226, 0.12);
+            border-radius: 8px;
+            padding: 0.55rem 0.65rem;
+            background: rgba(5, 6, 7, 0.36);
+        }
+
+        .retailiq-workflow-label {
+            color: var(--retailiq-muted);
+            font-size: 0.68rem;
+            font-weight: 760;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .retailiq-workflow-value {
+            color: var(--retailiq-text);
+            font-size: 0.86rem;
+            font-weight: 720;
+            margin-top: 0.12rem;
+        }
+
         @media (max-width: 900px) {
             .retailiq-metric-grid,
             .retailiq-status-grid,
             .retailiq-pipeline,
             .retailiq-card-grid,
-            .retailiq-hero-rail {
+            .retailiq-hero-rail,
+            .retailiq-command-strip {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
@@ -479,7 +552,8 @@ def apply_global_styles() -> None:
             .retailiq-status-grid,
             .retailiq-pipeline,
             .retailiq-card-grid,
-            .retailiq-hero-rail {
+            .retailiq-hero-rail,
+            .retailiq-command-strip {
                 grid-template-columns: 1fr;
             }
         }
@@ -591,6 +665,20 @@ def render_action_cards(cards: list[tuple[str, str]]) -> None:
     st.markdown(f"<div class='retailiq-card-grid'>{''.join(card_html)}</div>", unsafe_allow_html=True)
 
 
+def render_command_strip(items: list[tuple[str, str, str, str]]) -> None:
+    """Render compact workflow command cards."""
+    item_html = []
+    for kicker, title, body, tone in items:
+        item_html.append(
+            f"<div class='retailiq-command-item' data-tone='{escape(tone)}'>"
+            f"<div class='retailiq-command-kicker'>{escape(kicker)}</div>"
+            f"<div class='retailiq-command-title'>{escape(title)}</div>"
+            f"<div class='retailiq-command-body'>{escape(body)}</div>"
+            "</div>"
+        )
+    st.markdown(f"<div class='retailiq-command-strip'>{''.join(item_html)}</div>", unsafe_allow_html=True)
+
+
 def render_empty_state(title: str, body: str) -> None:
     """Render a consistent empty state."""
     st.markdown(
@@ -642,10 +730,36 @@ def render_sidebar() -> AppConfig:
     with st.sidebar:
         st.title("RetailIQ")
         st.caption("Demand intelligence platform")
+        st.markdown(
+            """
+            <div class="retailiq-workflow-map">
+                <div class="retailiq-workflow-row">
+                    <div class="retailiq-workflow-label">Operate</div>
+                    <div class="retailiq-workflow-value">Home, Pipeline Health, Live Sales</div>
+                </div>
+                <div class="retailiq-workflow-row">
+                    <div class="retailiq-workflow-label">Analyze</div>
+                    <div class="retailiq-workflow-value">Forecasts, Risk, Anomalies, Quality</div>
+                </div>
+                <div class="retailiq-workflow-row">
+                    <div class="retailiq-workflow-label">Ask</div>
+                    <div class="retailiq-workflow-value">AI Retail Analyst</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         st.divider()
         st.markdown("**Snowflake**")
         config = get_config()
-        if is_key_pair_auth(config):
+        if config.demo_mode:
+            st.success("Demo mode active")
+            st.caption("Using recruiter-safe sample data. Snowflake and OpenAI calls are disabled.")
+            st.session_state.setdefault(
+                "snowflake_status",
+                {"ok": True, "message": "Demo mode active. Snowflake is not queried."},
+            )
+        elif is_key_pair_auth(config):
             st.caption("Using deployed key-pair authentication.")
         else:
             st.text_input(
@@ -656,8 +770,11 @@ def render_sidebar() -> AppConfig:
                 help="Enter the current 6-digit Snowflake authenticator code before checking the connection.",
             )
         if st.button("Check connection", use_container_width=True):
-            with st.spinner("Checking Snowflake connection..."):
-                ok, message = test_snowflake_connection(active_config())
+            if config.demo_mode:
+                ok, message = True, "Demo mode active. Snowflake is not queried."
+            else:
+                with st.spinner("Checking Snowflake connection..."):
+                    ok, message = test_snowflake_connection(active_config())
             st.session_state["snowflake_status"] = {"ok": ok, "message": message}
         status = st.session_state.get("snowflake_status")
         if status:
@@ -684,6 +801,16 @@ def load_data(
     """Run a Snowflake-backed loader and display a graceful message on failure."""
     loader_name = getattr(_loader, "__name__", "Snowflake data").replace("fetch_", "").replace("_", " ")
     message = loading_message or f"Loading {loader_name}..."
+    if config.demo_mode:
+        demo_loader_name = getattr(_loader, "__name__", "")
+        try:
+            from src.utils.demo_data import load_demo_data
+
+            with st.spinner(message.replace("Snowflake", "demo")):
+                return load_demo_data(demo_loader_name, **kwargs)
+        except Exception as exc:  # noqa: BLE001 - demo mode should still fail gracefully
+            st.warning(f"Unable to load demo data: {exc}")
+            return pd.DataFrame()
     try:
         with st.spinner(message):
             return _loader(*args, config=config, **kwargs)

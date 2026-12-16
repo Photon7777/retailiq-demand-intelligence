@@ -57,8 +57,8 @@ The public app uses Google Cloud Run, Secret Manager, and Snowflake key-pair aut
 1. Open the live Cloud Run URL.
 2. Show the home page and architecture summary.
 3. Open Executive Overview for sales, store coverage, and risk KPIs.
-4. Open Demand Forecasting for WAPE, forecast totals, filters, and forecast rows.
-5. Open Stockout Risk and Anomaly Center to show operational model outputs.
+4. Open Demand Planner for WAPE, forecast totals, filters, and forecast rows.
+5. Open Inventory Risk and Sales Anomalies to show operational model outputs.
 6. Open Pipeline Health to show orchestration readiness and Snowflake freshness.
 7. Open AI Retail Analyst and ask a governed business question.
 8. Close in GitHub with the repo structure, tests, and deployment guide.

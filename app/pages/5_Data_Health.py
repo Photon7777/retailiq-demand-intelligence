@@ -1,4 +1,4 @@
-"""Data Quality page."""
+"""Data Health page."""
 
 from __future__ import annotations
 
@@ -23,12 +23,12 @@ from src.app_support.streamlit_helpers import (
 )
 from src.utils.snowflake_queries import fetch_platform_summary, fetch_quality_checks
 
-st.set_page_config(page_title="Data Quality", layout="wide")
+st.set_page_config(page_title="Data Health", layout="wide")
 apply_global_styles()
 config = render_sidebar()
 
 render_page_header(
-    "Data Quality",
+    "Data Health",
     "Warehouse observability",
     "Object inventory and quality checks for the raw, staging, mart, and ML layers.",
     ["Table health", "dbt tests", "Object inventory"],

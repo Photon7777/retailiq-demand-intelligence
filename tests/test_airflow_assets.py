@@ -55,6 +55,7 @@ def test_docker_compose_exposes_airflow_profile() -> None:
     assert "airflow-webserver:" in compose_text
     assert "airflow-scheduler:" in compose_text
     assert "airflow-init:" in compose_text
+    assert "AIRFLOW_DAGS_PAUSED_AT_CREATION:-false" in compose_text
     assert "- airflow" in compose_text
     assert "8081:8080" in compose_text
 

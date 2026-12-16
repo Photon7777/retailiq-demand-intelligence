@@ -19,12 +19,12 @@ clean-targets:
 models:
   retailiq:
     staging:
-      +materialized: view
+      +materialized: table
       +schema: silver
       stg_sales_events:
         +enabled: false  # sales_events is not in Bronze until A5
     intermediate:
-      +materialized: view
+      +materialized: table
       +schema: silver
     marts:
       +materialized: table

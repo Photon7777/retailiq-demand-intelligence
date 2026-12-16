@@ -2,8 +2,8 @@ version: 2
 
 sources:
   - name: raw
-    database: RETAILIQ_DB
-    schema: RAW
+    database: retailiq
+    schema: bronze
     tables:
       - name: sales
         columns:
@@ -57,8 +57,8 @@ sources:
             tests:
               - not_null
   - name: ml
-    database: RETAILIQ_DB
-    schema: ML
+    database: retailiq
+    schema: bronze
     tables:
       - name: demand_forecasts
         columns:

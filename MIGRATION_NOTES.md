@@ -60,18 +60,33 @@ Running log for moving RetailIQ from Snowflake to Databricks Free Edition.
 - **Schema drift:** a `stores_v2.csv` with an extra `Region` column. First run stopped with `[UNKNOWN_FIELD_EXCEPTION.NEW_FIELDS_IN_FILE] Encountered unknown fields during parsing: [Region], which can be fixed by an automatic retry: true`. Auto Loader had already recorded the new schema, so the rerun loaded 90 rows: 45 from `stores_v2.csv` with Region, the original 45 with Region null. `mergeSchema` on the write let the Delta table take the column without a second failure. The notebook cell shows "Last execution failed" because one Spark query inside it failed, even though the test caught it. Cleanup: rows and file removed; `Region` stays as an empty nullable column (45 rows, 0 with Region).
 - **Interview angle:** `addNewColumns` fails the stream once on purpose so the schema change is visible, then continues; in a scheduled job that means "retry on failure" is part of the design, not a workaround.
 
+### 2026-12-16: A3, dbt runs on Databricks
+- **Scope decision:** ported the models to Databricks only on this branch; `main` keeps the Snowflake version. Keeping one project for both targets would need target-specific branches for the renamed columns, and the Snowflake side could never be tested without paying for Snowflake compute.
+- **How it went:** four `dbt build` runs. Errors in order: NUMBER (7 models), VARCHAR length (5), `try_to_timestamp_ntz` (3), then PASS=74. Then the value checks found two silent bugs that passed every dbt test: 32-bit FLOAT and `dayofweek` numbering (see the dialect table).
+- **Deferred to A5:** `stg_sales_events`, `fact_realtime_sales`, `fact_realtime_demand_signal` and the `sales_events` source are disabled in `dbt_project.yml`; that data exists only in Snowflake. 13 of 16 models run now.
+- **`inf` stockout scores:** `'inf'::double` becomes real infinity; 1,360 rows in `gold.fact_stockout_risk`, same as source. dbt tests don't flag it; the model output issue remains out of scope.
+- **How I verified:** 74/74 dbt nodes pass (13 models + tests); Gold row counts equal the Snowflake MARTS counts recorded in Phase 0 (dim_date 182, dim_store 45, facts 421,570 / 424,901); measure sums equal `source_manifest.json` to the cent; holiday rows 29,661 = CSV.
+- **Interview angle:** green dbt tests proved nothing about values; comparing totals to the source caught a precision bug worth 89 cents on one table, and a weekday shift on every row of another.
+
 ## Dialect differences (Snowflake -> Databricks)
 | Model | Snowflake SQL | Problem on Databricks | Fix |
 |---|---|---|---|
+| all staging + ML marts | `::number` | `[UNSUPPORTED_DATATYPE] Unsupported data type "NUMBER"`. Databricks has no NUMBER; Snowflake's bare NUMBER is NUMBER(38,0), a whole number. | `::int` |
+| fact_forecast, fact_anomalies, fact_stockout_risk, stg_inventory, stg_stores | `::varchar` | `[DATATYPE_MISSING_SIZE] DataType "VARCHAR" requires a length parameter`. Snowflake's bare VARCHAR is max length. | `::string` |
+| fact_forecast, fact_anomalies, fact_stockout_risk | `try_to_timestamp_ntz(x::varchar)` | `[UNRESOLVED_ROUTINE] Cannot resolve routine try_to_timestamp_ntz`. | `try_cast(x as timestamp_ntz)`. All 1,692,612 values share one format (`2026-06-10T22:54:02+00:00`, always +00:00) and parse identically with `try_cast` and `try_to_timestamp`; `try_cast` keeps the NTZ type and null-on-bad-input. |
+| all models with `::float` | `::float` | **Silent.** Built fine, but Spark FLOAT is 32-bit while Snowflake FLOAT is 64-bit. `fact_sales` summed to 6,737,218,986.22 vs source 6,737,218,987.11 (89 cents short); stockout sum also off. | `::double`. After the fix all five measure sums match the manifest to the cent. |
+| dim_date | `dayofweek(date_day)` | **Silent.** Spark numbers Sunday = 1, Snowflake's default (WEEK_START = 0) Sunday = 0. Every date is a Friday: Databricks gave 6, Snowflake semantics give 5. Not checked against Snowflake directly (cost); based on Snowflake's documented default. | `dayofweek(date_day) - 1`, with a comment. `weekofyear` is ISO week in both; values 1 to 52. |
+| stg_sales, stg_features, stg_stores | `is_holiday`, `store_type`, `source_file`, `loaded_at` | Snowflake's loader renamed `IsHoliday`, `Type` and added lineage columns at load time; Bronze keeps the CSV names. | Renamed in staging: `isholiday as is_holiday`, `type as store_type`, `_source_file as source_file`, `_ingested_at as loaded_at`. |
+| schema.yml, dbt_project.yml | `database: RETAILIQ_DB`, schemas RAW/ML/STAGING/MARTS | Different catalog and layer names. | Sources → `retailiq.bronze`; staging/intermediate → `silver`, marts → `gold`. |
 
 ## Numbers
 | Table | Source rows | Bronze rows | Silver/Gold rows | Recon status | Run time |
 |---|---|---|---|---|---|
-| sales | 421,570 | 421,570 | | Bronze = source | |
-| inventory | 421,570 | 421,570 | | Bronze = source | |
-| features | 8,190 | 8,190 | | Bronze = source | |
-| weather | 8,190 | 8,190 | | Bronze = source | |
-| stores | 45 | 45 | | Bronze = source | |
-| ml/demand_forecasts | 424,901 | 424,901 | | Bronze = source | |
-| ml/sales_anomalies | 421,570 | 421,570 | | Bronze = source | |
-| ml/stockout_risk | 421,570 | 421,570 | | Bronze = source | |
+| sales | 421,570 | 421,570 | fact_sales 421,570 | Bronze = source; Gold count = Snowflake MARTS | |
+| inventory | 421,570 | 421,570 | fact_inventory 421,570 | Bronze = source; Gold count = Snowflake MARTS | |
+| features | 8,190 | 8,190 | stg_features (view) | Bronze = source; no Gold table | |
+| weather | 8,190 | 8,190 | not used by dbt | Bronze = source; no Gold table | |
+| stores | 45 | 45 | dim_store 45 | Bronze = source; Gold count = Snowflake MARTS | |
+| ml/demand_forecasts | 424,901 | 424,901 | fact_forecast 424,901 | Bronze = source; Gold count = Snowflake MARTS | |
+| ml/sales_anomalies | 421,570 | 421,570 | fact_anomalies 421,570 | Bronze = source; Gold count = Snowflake MARTS | |
+| ml/stockout_risk | 421,570 | 421,570 | fact_stockout_risk 421,570 | Bronze = source; Gold count = Snowflake MARTS | |

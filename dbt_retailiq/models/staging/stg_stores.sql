@@ -3,10 +3,10 @@ with source as (
 )
 
 select
-    store::number as store_id,
-    store_type::varchar as store_type,
-    size::number as store_size,
-    source_file,
-    loaded_at
+    store::int as store_id,
+    type::string as store_type,
+    size::int as store_size,
+    _source_file as source_file,
+    _ingested_at as loaded_at
 from source
 

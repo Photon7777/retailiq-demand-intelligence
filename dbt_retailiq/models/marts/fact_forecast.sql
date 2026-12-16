@@ -1,14 +1,14 @@
 select
-    store::number as store_id,
-    dept::number as dept_id,
+    store::int as store_id,
+    dept::int as dept_id,
     forecast_date::date as forecast_date,
-    horizon_days::number as horizon_days,
-    predicted_demand::float as predicted_demand,
-    actual_demand::float as actual_demand,
-    prediction_interval_lower::float as prediction_interval_lower,
-    prediction_interval_upper::float as prediction_interval_upper,
-    model_name::varchar as model_name,
-    model_version::varchar as model_version,
-    try_to_timestamp_ntz(trained_at::varchar) as trained_at,
-    try_to_timestamp_ntz(created_at::varchar) as created_at
+    horizon_days::int as horizon_days,
+    predicted_demand::double as predicted_demand,
+    actual_demand::double as actual_demand,
+    prediction_interval_lower::double as prediction_interval_lower,
+    prediction_interval_upper::double as prediction_interval_upper,
+    model_name::string as model_name,
+    model_version::string as model_version,
+    try_cast(trained_at as timestamp_ntz) as trained_at,
+    try_cast(created_at as timestamp_ntz) as created_at
 from {{ source('ml', 'demand_forecasts') }}

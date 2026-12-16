@@ -3,12 +3,12 @@ with source as (
 )
 
 select
-    store::number as store_id,
-    dept::number as dept_id,
+    store::int as store_id,
+    dept::int as dept_id,
     date::date as sales_date,
-    weekly_sales::float as weekly_sales,
-    is_holiday::boolean as is_holiday,
-    source_file,
-    loaded_at
+    weekly_sales::double as weekly_sales,
+    isholiday::boolean as is_holiday,
+    _source_file as source_file,
+    _ingested_at as loaded_at
 from source
 

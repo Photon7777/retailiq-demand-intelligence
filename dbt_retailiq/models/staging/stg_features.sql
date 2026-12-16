@@ -3,19 +3,19 @@ with source as (
 )
 
 select
-    store::number as store_id,
+    store::int as store_id,
     date::date as feature_date,
-    temperature::float as temperature,
-    fuel_price::float as fuel_price,
-    markdown1::float as markdown1,
-    markdown2::float as markdown2,
-    markdown3::float as markdown3,
-    markdown4::float as markdown4,
-    markdown5::float as markdown5,
-    cpi::float as cpi,
-    unemployment::float as unemployment,
-    is_holiday::boolean as is_holiday,
-    source_file,
-    loaded_at
+    temperature::double as temperature,
+    fuel_price::double as fuel_price,
+    markdown1::double as markdown1,
+    markdown2::double as markdown2,
+    markdown3::double as markdown3,
+    markdown4::double as markdown4,
+    markdown5::double as markdown5,
+    cpi::double as cpi,
+    unemployment::double as unemployment,
+    isholiday::boolean as is_holiday,
+    _source_file as source_file,
+    _ingested_at as loaded_at
 from source
 

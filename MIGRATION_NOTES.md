@@ -68,6 +68,13 @@ Running log for moving RetailIQ from Snowflake to Databricks Free Edition.
 - **How I verified:** 74/74 dbt nodes pass (13 models + tests); Gold row counts equal the Snowflake MARTS counts recorded in Phase 0 (dim_date 182, dim_store 45, facts 421,570 / 424,901); measure sums equal `source_manifest.json` to the cent; holiday rows 29,661 = CSV.
 - **Interview angle:** green dbt tests proved nothing about values; comparing totals to the source caught a precision bug worth 89 cents on one table, and a weekday shift on every row of another.
 
+### 2026-12-16: A4, reconciliation as a control
+- **What I built:** `02_reconcile` writes one PASS/FAIL row per check to `retailiq.ops.recon_results` (run_id, checked_at, layer, table_name, check_name, source_value, target_value, tolerance, status). Bronze vs `source_manifest.json`: row count, distinct keys, measure sum (finite values, tolerance 0.01), nulls after cast, infinities, min/max date: 54 checks. Gold vs source: row counts and sums for six tables, `fact_demand` rows = sales rows (the left join must not fan out), 135 store-year sales totals, forecast rows per horizon, and a SHA-256 hash per `fact_sales` key compared with Bronze through a FULL OUTER JOIN: 18 checks.
+- **Baseline choice:** no Snowflake export (cost). `build_source_manifest.py` now also writes `baselines`: sales by store and year (135 groups, summing exactly to the source total) and forecast rows by horizon (0: 421,570; 7: 3,331), recomputed in pandas from the CSVs. That checks the dbt logic against an independent calculation rather than against Snowflake.
+- **Result:** run `e4f1b9dd`: 72 of 72 PASS.
+- **Testing the control:** `02b_reconcile_test` copies `gold.fact_sales`, deletes 10 rows (store 1, dept 1, first 10 weeks), adds 100 to one value (store 2, dept 1, 2010-02-05), and runs the full reconciliation on the copy through the `sales_table` widget. Exactly four FAILs: row_count 421,570 vs 421,560; sum 6,737,218,987.11 vs 6,736,895,667.55; store-year totals 133 of 135 match; row hashes 11 mismatched (10 missing in gold, 1 value differs), with the keys listed. Scratch table dropped afterwards.
+- **Interview angle:** a check that has never failed proves nothing; this one was broken on purpose and caught all of it, down to the exact keys.
+
 ## Dialect differences (Snowflake -> Databricks)
 | Model | Snowflake SQL | Problem on Databricks | Fix |
 |---|---|---|---|
@@ -82,11 +89,11 @@ Running log for moving RetailIQ from Snowflake to Databricks Free Edition.
 ## Numbers
 | Table | Source rows | Bronze rows | Silver/Gold rows | Recon status | Run time |
 |---|---|---|---|---|---|
-| sales | 421,570 | 421,570 | fact_sales 421,570 | Bronze = source; Gold count = Snowflake MARTS | |
-| inventory | 421,570 | 421,570 | fact_inventory 421,570 | Bronze = source; Gold count = Snowflake MARTS | |
-| features | 8,190 | 8,190 | stg_features (view) | Bronze = source; no Gold table | |
-| weather | 8,190 | 8,190 | not used by dbt | Bronze = source; no Gold table | |
-| stores | 45 | 45 | dim_store 45 | Bronze = source; Gold count = Snowflake MARTS | |
-| ml/demand_forecasts | 424,901 | 424,901 | fact_forecast 424,901 | Bronze = source; Gold count = Snowflake MARTS | |
-| ml/sales_anomalies | 421,570 | 421,570 | fact_anomalies 421,570 | Bronze = source; Gold count = Snowflake MARTS | |
-| ml/stockout_risk | 421,570 | 421,570 | fact_stockout_risk 421,570 | Bronze = source; Gold count = Snowflake MARTS | |
+| sales | 421,570 | 421,570 | fact_sales 421,570 | Recon PASS (run e4f1b9dd) | |
+| inventory | 421,570 | 421,570 | fact_inventory 421,570 | Recon PASS (run e4f1b9dd) | |
+| features | 8,190 | 8,190 | stg_features (view) | Recon PASS (run e4f1b9dd), Bronze only | |
+| weather | 8,190 | 8,190 | not used by dbt | Recon PASS (run e4f1b9dd), Bronze only | |
+| stores | 45 | 45 | dim_store 45 | Recon PASS (run e4f1b9dd) | |
+| ml/demand_forecasts | 424,901 | 424,901 | fact_forecast 424,901 | Recon PASS (run e4f1b9dd) | |
+| ml/sales_anomalies | 421,570 | 421,570 | fact_anomalies 421,570 | Recon PASS (run e4f1b9dd) | |
+| ml/stockout_risk | 421,570 | 421,570 | fact_stockout_risk 421,570 | Recon PASS (run e4f1b9dd) | |

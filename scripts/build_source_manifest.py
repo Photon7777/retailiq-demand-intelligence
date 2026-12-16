@@ -49,11 +49,25 @@ def summarize(path, keys, measure, date_col=None):
     return out
 
 
+def gold_baselines(sales_path, forecasts_path):
+    """Mart-level answers recomputed from the CSVs (stands in for querying Snowflake MARTS, which costs money)."""
+    sales = pd.read_csv(sales_path, usecols=["Store", "Date", "Weekly_Sales"])
+    by_store_year = sales.groupby([sales["Store"], sales["Date"].str[:4]])["Weekly_Sales"].apply(math.fsum)
+    horizons = pd.read_csv(forecasts_path, usecols=["Horizon_Days"])["Horizon_Days"].value_counts()
+    return {
+        "sales_by_store_year": {f"{s}|{y}": round(v, 2) for (s, y), v in by_store_year.items()},
+        "forecast_rows_by_horizon": {str(h): int(n) for h, n in horizons.items()},
+    }
+
+
 def main():
     manifest = {"built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sources": {}}
+    paths = {}
     for source, (pattern, keys, measure, date_col) in SOURCES.items():
         (path,) = glob.glob(str(ROOT / "data" / pattern))  # exactly one match, or fail loudly
+        paths[source] = path
         manifest["sources"][source] = summarize(path, keys, measure, date_col)
+    manifest["baselines"] = gold_baselines(paths["sales"], paths["ml/demand_forecasts"])
     out = ROOT / "data" / "source_manifest.json"
     out.write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"wrote {out.relative_to(ROOT)} ({len(manifest['sources'])} sources)")

@@ -307,6 +307,18 @@ Open `http://localhost:8082` for Kafka UI and open **Live Sales Stream** in Stre
 
 See [docs/kafka_streaming.md](docs/kafka_streaming.md) for the full runbook.
 
+## Databricks Version
+
+The warehouse layer also runs on a Databricks lakehouse (Free Edition, Unity Catalog): Auto Loader loads the source
+files into Bronze, the same dbt project builds Silver and Gold, and a reconciliation step checks every table against the
+source with 72 PASS/FAIL checks. The pipeline is one Databricks Job defined as an Asset Bundle in `databricks.yml`.
+
+Moving dbt over surfaced five Snowflake-to-Databricks differences, two of which built without errors and returned wrong
+values (32-bit FLOAT and weekday numbering); the reconciliation caught both.
+
+See [docs/databricks_migration.md](docs/databricks_migration.md) for the architecture, how to run it, what broke, and the
+reconciliation results. On this branch dbt targets Databricks; the Snowflake commands above apply to `main`.
+
 ## Deployment
 
 RetailIQ is deployment-ready for Google Cloud Run using the included `Dockerfile`.

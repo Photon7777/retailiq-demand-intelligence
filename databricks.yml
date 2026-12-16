@@ -1,0 +1,21 @@
+# Databricks Asset Bundle: the RetailIQ pipeline as code.
+#   databricks bundle validate
+#   databricks bundle deploy
+#   databricks bundle run retailiq_pipeline
+# The workspace comes from your CLI login (databricks auth login), so no host or token lives here.
+bundle:
+  name: retailiq
+
+include:
+  - databricks/resources/*.yml
+
+variables:
+  warehouse_id:
+    description: SQL warehouse the dbt task runs on
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+targets:
+  dev:
+    mode: development
+    default: true

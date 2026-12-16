@@ -15,6 +15,7 @@ import uuid
 from datetime import datetime, timezone
 
 dbutils.widgets.text("sales_table", "retailiq.gold.fact_sales")
+dbutils.widgets.text("fail_on_error", "false")  # the Job sets "true" so any FAIL fails the run
 SALES_TABLE = dbutils.widgets.get("sales_table")
 
 LANDING = "/Volumes/retailiq/landing/files"
@@ -149,3 +150,10 @@ display(spark.sql(f"""
     FROM retailiq.ops.recon_results WHERE run_id = '{RUN_ID}' GROUP BY layer ORDER BY layer
 """))
 display(spark.sql(f"SELECT * FROM retailiq.ops.recon_results WHERE run_id = '{RUN_ID}' AND status = 'FAIL'"))
+
+# COMMAND ----------
+
+failed = spark.sql(f"SELECT count(*) FROM retailiq.ops.recon_results WHERE run_id = '{RUN_ID}' AND status = 'FAIL'").first()[0]
+if failed and dbutils.widgets.get("fail_on_error") == "true":
+    raise Exception(f"Reconciliation failed: {failed} checks FAIL (run_id {RUN_ID}); see retailiq.ops.recon_results")
+print(f"{failed} failed checks")

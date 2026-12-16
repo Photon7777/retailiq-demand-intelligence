@@ -75,6 +75,14 @@ Running log for moving RetailIQ from Snowflake to Databricks Free Edition.
 - **Testing the control:** `02b_reconcile_test` copies `gold.fact_sales`, deletes 10 rows (store 1, dept 1, first 10 weeks), adds 100 to one value (store 2, dept 1, 2010-02-05), and runs the full reconciliation on the copy through the `sales_table` widget. Exactly four FAILs: row_count 421,570 vs 421,560; sum 6,737,218,987.11 vs 6,736,895,667.55; store-year totals 133 of 135 match; row hashes 11 mismatched (10 missing in gold, 1 value differs), with the keys listed. Scratch table dropped afterwards.
 - **Interview angle:** a check that has never failed proves nothing; this one was broken on purpose and caught all of it, down to the exact keys.
 
+### 2026-12-16: A6, one Job defined as an Asset Bundle
+- **What I built:** `databricks.yml` + `databricks/resources/retailiq_job.yml`. Job `retailiq_pipeline`: `bronze_ingest` (notebook 01) → `dbt_build` (dbt task, `dbt build` on the Serverless Starter Warehouse, catalog `retailiq`) → `reconcile` (notebook 02 with `fail_on_error = true`). Email to the workspace user on failure. Three sequential tasks, well under the Free Edition limit of 5 concurrent. No schedule: runs on demand, to stay inside the daily serverless quota.
+- **Choices:** no host or token in the bundle; the CLI login supplies the workspace (`databricks bundle validate` found it). The warehouse is looked up by name, not hard-coded. The plan's separate "fail if any FAIL" task became the last cell of the reconcile notebook, behind a `fail_on_error` widget that defaults to false, so interactive runs and the control test still finish. dbt in the Job is pinned `dbt-databricks~=1.9.0`, closing the version gap found in Phase 0 check 0.6 (laptop 1.9.8 vs notebook 1.13.1). `.databricks/` (bundle state) is gitignored.
+- **What happened:** `bundle validate` OK; `bundle deploy` uploaded 133 files and created the Job; `bundle run` → TERMINATED SUCCESS in about 4 minutes. dbt rebuilt `gold.fact_sales` during the run (Delta history: CREATE OR REPLACE TABLE AS SELECT at 16:43 local); the Job's reconciliation `bef8ca20` → 72 of 72 PASS.
+- **Testing the gate:** ran the deployed reconcile notebook against a copy of `fact_sales` missing 10 rows with `fail_on_error = true` → task failed with `Exception: Reconciliation failed: 4 checks FAIL (run_id 7ff1fd50...)`. The failure email itself was not tested (one-off runs don't carry the Job's notification settings).
+- **A5 skipped for now** (optional streaming); the three real-time models stay disabled.
+- **Interview angle:** the pipeline is code: one `bundle deploy` recreates the Job from git, and a data-quality failure stops the run instead of leaving bad tables marked green.
+
 ## Dialect differences (Snowflake -> Databricks)
 | Model | Snowflake SQL | Problem on Databricks | Fix |
 |---|---|---|---|

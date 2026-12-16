@@ -1,0 +1,39 @@
+resources:
+  jobs:
+    retailiq_pipeline:
+      name: retailiq_pipeline
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: bronze_ingest
+          notebook_task:
+            notebook_path: ../notebooks/01_bronze_autoloader.py
+
+        - task_key: dbt_build
+          depends_on:
+            - task_key: bronze_ingest
+          environment_key: dbt
+          dbt_task:
+            project_directory: ../../dbt_retailiq
+            commands:
+              - dbt build
+            warehouse_id: ${var.warehouse_id}
+            catalog: retailiq
+            schema: silver
+
+        - task_key: reconcile
+          depends_on:
+            - task_key: dbt_build
+          notebook_task:
+            notebook_path: ../notebooks/02_reconcile.py
+            base_parameters:
+              fail_on_error: "true"
+
+      environments:
+        - environment_key: dbt
+          spec:
+            client: "2"
+            dependencies:
+              - dbt-databricks~=1.9.0  # same minor version as the laptop (dbt-core 1.9)

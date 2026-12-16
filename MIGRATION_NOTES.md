@@ -40,6 +40,26 @@ Running log for moving RetailIQ from Snowflake to Databricks Free Edition.
 - **Open for A2:** how does Auto Loader's CSV reader treat the literal `inf` in that column? Check what lands in Bronze (value, null, or `_rescued_data`) before trusting the sum.
 - **Interview angle:** control totals caught a divide-by-zero in an upstream model output before any pipeline code ran.
 
+### 2026-12-16: A2 Bronze design decisions
+- **Checkpoints:** own volume, `retailiq.landing.checkpoints`, one folder per table holding both the inferred schema and the processed-file log (`schemaLocation` = `checkpointLocation`, as the docs allow). A path under `/Volumes/` is catalog/schema/volume, so the plan's `landing/_checkpoints` would itself have been a volume; keeping state out of the `files` volume means a landing folder only ever holds data.
+- **All-string Bronze:** no `cloudFiles.inferColumnTypes`. Bronze stays exactly as received; the dbt staging casts already do the typing. Consequence: the literal `inf` in stockout scores lands in Bronze as the string `inf`, and the cast in staging decides what it becomes (check in A3). `_rescued_data` then only catches structural mismatches, not bad values; bad values surface at the staging cast.
+- **Lineage columns:** `_source_file` (from `_metadata.file_path`, since `input_file_name()` is unsupported on Unity Catalog) and `_ingested_at`. Staging selects `source_file` / `loaded_at`, so alias them there in A3 rather than bending Bronze to the old Snowflake names.
+- **Table names:** last part of the landing folder (`ml/demand_forecasts` → `bronze.demand_forecasts`).
+- **Write option:** `mergeSchema` on the stream write so the Delta table accepts columns Auto Loader adds after a drift restart.
+
+### 2026-12-16: A2 first run, Bronze matches the source
+- **What I did:** ran `01_bronze_autoloader` (Run all, serverless) twice.
+- **What happened:** all eight Bronze tables equal the manifest row counts. First run 1 min 39 s; second run 32 s with every count unchanged (checkpoints skipped every file).
+- **Open question from A1 answered:** the 1,360 infinite stockout scores are in `bronze.stockout_risk` as the string `'inf'`; `_rescued_data` is empty. Bronze has 80 STRING columns plus 8 TIMESTAMP (`_ingested_at`), as designed.
+- **How I verified:** the notebook's manifest comparison; SQL on `bronze.stockout_risk` and `information_schema.columns`.
+- **Interview angle:** a rerun costing 32 s and loading nothing is the cheapest proof of idempotent ingest.
+
+### 2026-12-16: A2 tests, rerun, duplicate file, schema drift
+- **Rerun:** `ingest("sales")` again → 421,570 before and after. The checkpoint skips files already processed; the Delta history shows no new write.
+- **Same file under a new name:** copied `sales.csv` to `sales_copy.csv` → Bronze doubled to 843,140. Auto Loader tracks file names, not contents, so a re-delivered file is new data to it. Cleanup used `_source_file` to delete exactly those rows (Delta history: CREATE, STREAMING UPDATE, STREAMING UPDATE, DELETE). Where this should be caught in the pipeline: the A4 reconciliation (Bronze 843,140 vs manifest 421,570 → FAIL), and the duplicate keys would also break the `unique` tests in dbt staging.
+- **Schema drift:** a `stores_v2.csv` with an extra `Region` column. First run stopped with `[UNKNOWN_FIELD_EXCEPTION.NEW_FIELDS_IN_FILE] Encountered unknown fields during parsing: [Region], which can be fixed by an automatic retry: true`. Auto Loader had already recorded the new schema, so the rerun loaded 90 rows: 45 from `stores_v2.csv` with Region, the original 45 with Region null. `mergeSchema` on the write let the Delta table take the column without a second failure. The notebook cell shows "Last execution failed" because one Spark query inside it failed, even though the test caught it. Cleanup: rows and file removed; `Region` stays as an empty nullable column (45 rows, 0 with Region).
+- **Interview angle:** `addNewColumns` fails the stream once on purpose so the schema change is visible, then continues; in a scheduled job that means "retry on failure" is part of the design, not a workaround.
+
 ## Dialect differences (Snowflake -> Databricks)
 | Model | Snowflake SQL | Problem on Databricks | Fix |
 |---|---|---|---|
@@ -47,11 +67,11 @@ Running log for moving RetailIQ from Snowflake to Databricks Free Edition.
 ## Numbers
 | Table | Source rows | Bronze rows | Silver/Gold rows | Recon status | Run time |
 |---|---|---|---|---|---|
-| sales | 421,570 | | | | |
-| inventory | 421,570 | | | | |
-| features | 8,190 | | | | |
-| weather | 8,190 | | | | |
-| stores | 45 | | | | |
-| ml/demand_forecasts | 424,901 | | | | |
-| ml/sales_anomalies | 421,570 | | | | |
-| ml/stockout_risk | 421,570 | | | | |
+| sales | 421,570 | 421,570 | | Bronze = source | |
+| inventory | 421,570 | 421,570 | | Bronze = source | |
+| features | 8,190 | 8,190 | | Bronze = source | |
+| weather | 8,190 | 8,190 | | Bronze = source | |
+| stores | 45 | 45 | | Bronze = source | |
+| ml/demand_forecasts | 424,901 | 424,901 | | Bronze = source | |
+| ml/sales_anomalies | 421,570 | 421,570 | | Bronze = source | |
+| ml/stockout_risk | 421,570 | 421,570 | | Bronze = source | |

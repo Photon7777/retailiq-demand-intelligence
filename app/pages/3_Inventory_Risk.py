@@ -1,4 +1,4 @@
-"""Stockout Risk page."""
+"""Inventory Risk page."""
 
 from __future__ import annotations
 
@@ -24,12 +24,12 @@ from src.app_support.streamlit_helpers import (
 )
 from src.utils.snowflake_queries import fetch_stockout_risk_results
 
-st.set_page_config(page_title="Stockout Risk", layout="wide")
+st.set_page_config(page_title="Inventory Risk", layout="wide")
 apply_global_styles()
 config = render_sidebar()
 
 render_page_header(
-    "Stockout Risk",
+    "Inventory Risk",
     "Inventory risk monitor",
     "Demand-to-inventory risk scoring with recommended replenishment actions by store, department, and date.",
     ["Critical queue", "Risk mix", "Recommended actions"],

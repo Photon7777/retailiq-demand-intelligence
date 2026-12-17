@@ -34,6 +34,7 @@ class AppConfig:
     kafka_bootstrap_servers: str = "localhost:9094"
     kafka_sales_topic: str = "retailiq.sales.events"
     kafka_consumer_group: str = "retailiq-snowflake-loader"
+    demo_mode: bool = False
 
     def missing(self, keys: Iterable[str]) -> list[str]:
         """Return required keys that are not configured."""
@@ -83,6 +84,7 @@ def get_config(env_file: str | Path | None = None) -> AppConfig:
         kafka_bootstrap_servers=_read_env("KAFKA_BOOTSTRAP_SERVERS") or "localhost:9094",
         kafka_sales_topic=_read_env("KAFKA_SALES_TOPIC") or "retailiq.sales.events",
         kafka_consumer_group=_read_env("KAFKA_CONSUMER_GROUP") or "retailiq-snowflake-loader",
+        demo_mode=_read_bool_env("RETAILIQ_DEMO_MODE"),
     )
 
 

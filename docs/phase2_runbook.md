@@ -138,10 +138,10 @@ streamlit run app/RetailIQ_Home.py
 Then check:
 
 - Executive Overview shows total sales and store counts.
-- Demand Forecasting shows WAPE, forecast rows, trend chart, and detail rows.
-- Stockout Risk shows Critical, High, Medium, and Low counts.
-- Anomaly Center shows candidate rows and flagged anomalies.
-- Data Quality shows raw, mart, and ML object health.
+- Demand Planner shows WAPE, forecast rows, trend chart, and detail rows.
+- Inventory Risk shows Critical, High, Medium, and Low counts.
+- Sales Anomalies shows candidate rows and flagged anomalies.
+- Data Health shows raw, mart, and ML object health.
 
 ## Troubleshooting
 
@@ -154,4 +154,4 @@ If Snowflake authentication fails, verify:
 
 If dbt cannot find tables, verify the raw and ML loads completed before `dbt run`.
 
-If Streamlit feels slow, confirm the Demand Forecasting page is using `MARTS.FACT_FORECAST` and not loading the full CSV directly.
+If Streamlit feels slow, confirm the Demand Planner page is using `MARTS.FACT_FORECAST` and not loading the full CSV directly.

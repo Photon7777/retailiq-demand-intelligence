@@ -3,15 +3,15 @@ with source as (
 )
 
 select
-    event_id::varchar as event_id,
+    event_id::string as event_id,
     event_time::timestamp_ntz as event_time,
-    store::number as store_id,
-    dept::number as dept_id,
-    sku::varchar as sku,
-    units_sold::number as units_sold,
-    sales_amount::float as sales_amount,
-    lower(channel)::varchar as channel,
-    event_source::varchar as event_source,
+    store::int as store_id,
+    dept::int as dept_id,
+    sku::string as sku,
+    units_sold::int as units_sold,
+    sales_amount::double as sales_amount,
+    lower(channel)::string as channel,
+    event_source::string as event_source,
     ingested_at::timestamp_ntz as ingested_at
 from source
 

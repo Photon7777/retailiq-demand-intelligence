@@ -64,6 +64,33 @@ APPROVED_MART_TABLES: dict[str, tuple[str, ...]] = {
         "direction",
         "model_version",
     ),
+    "FACT_REALTIME_SALES": (
+        "event_id",
+        "event_time",
+        "event_date",
+        "event_minute",
+        "store_id",
+        "dept_id",
+        "sku",
+        "units_sold",
+        "sales_amount",
+        "channel",
+        "event_source",
+        "ingested_at",
+    ),
+    "FACT_REALTIME_DEMAND_SIGNAL": (
+        "store_id",
+        "dept_id",
+        "demand_week",
+        "first_event_time",
+        "latest_event_time",
+        "event_count",
+        "units_sold",
+        "realtime_sales_amount",
+        "avg_event_sales_amount",
+        "active_skus",
+        "active_channels",
+    ),
 }
 
 FORBIDDEN_SQL_PATTERN = re.compile(
@@ -167,7 +194,35 @@ def fallback_sql_for_question(question: str, config: AppConfig | None = None) ->
     """Return deterministic governed SQL when OpenAI is not configured."""
     normalized = question.lower()
 
-    if "stockout" in normalized or "risk" in normalized:
+    if "live" in normalized or "stream" in normalized or "kafka" in normalized or "real-time" in normalized or "realtime" in normalized:
+        if "forecast" in normalized or "demand signal" in normalized or "demand" in normalized:
+            sql = f"""
+            select
+                store_id,
+                dept_id,
+                demand_week,
+                event_count,
+                units_sold,
+                realtime_sales_amount,
+                latest_event_time
+            from {_qualified("FACT_REALTIME_DEMAND_SIGNAL", config)}
+            order by realtime_sales_amount desc
+            limit 10
+            """
+            rationale = "Return the strongest real-time demand signals by store and department."
+        else:
+            sql = f"""
+            select
+                count(*) as event_count,
+                sum(sales_amount) as streaming_sales,
+                sum(units_sold) as units_sold,
+                count(distinct store_id) as active_stores,
+                count(distinct dept_id) as active_departments,
+                max(event_time) as latest_event_time
+            from {_qualified("FACT_REALTIME_SALES", config)}
+            """
+            rationale = "Summarize the Kafka-backed sales event mart."
+    elif "stockout" in normalized or "risk" in normalized:
         if "highest" in normalized or "top" in normalized or "critical" in normalized:
             sql = f"""
             select

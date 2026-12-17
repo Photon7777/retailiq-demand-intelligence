@@ -38,9 +38,9 @@ Talk track:
 
 Screenshot reference: `screenshots/executive_overview.png`
 
-## 4. Demand Forecasting
+## 4. Demand Planner
 
-Open **Demand Forecasting**.
+Open **Demand Planner**.
 
 Talk track:
 
@@ -53,7 +53,7 @@ Screenshot reference: `screenshots/demand_forecasting.png`
 
 ## 5. Stockout And Anomaly Views
 
-Open **Stockout Risk** and **Anomaly Center**.
+Open **Inventory Risk** and **Sales Anomalies**.
 
 Talk track:
 

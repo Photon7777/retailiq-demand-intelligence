@@ -11,8 +11,9 @@ from openai import OpenAI
 from openai import OpenAIError
 
 from src.ai.prompt_templates import ANSWER_SYNTHESIS_PROMPT, SYSTEM_PROMPT
-from src.ai.sql_agent import SqlGenerationResult, execute_governed_sql, generate_sql_from_question
+from src.ai.sql_agent import SqlGenerationResult, execute_governed_sql, fallback_sql_for_question, generate_sql_from_question
 from src.utils.config import AppConfig, get_config
+from src.utils.demo_data import demo_result_for_question
 
 
 @dataclass(frozen=True)
@@ -132,6 +133,21 @@ def answer_business_question(
     question = question.strip()
     if not question:
         raise ValueError("Question cannot be blank.")
+
+    if config.demo_mode:
+        sql_result = fallback_sql_for_question(question, config=config)
+        result_df = demo_result_for_question(question, row_limit=row_limit)
+        return AnalystResponse(
+            question=question,
+            answer=deterministic_answer(question, result_df, sql_result),
+            sql=sql_result.sql,
+            rationale=sql_result.rationale,
+            row_count=int(len(result_df)),
+            result_preview=dataframe_preview(result_df),
+            used_openai=False,
+            model="demo-mode",
+            warning="Demo mode is active, so RetailIQ answered with bundled sample data and did not query Snowflake or OpenAI.",
+        )
 
     sql_result = generate_sql_from_question(question, config=config, row_limit=row_limit)
     result_df = execute_governed_sql(sql_result.sql, config=config, row_limit=row_limit)

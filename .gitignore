@@ -39,3 +39,6 @@ orchestration/airflow/logs/
 .DS_Store
 .idea/
 .vscode/
+
+# Databricks Asset Bundle local state
+.databricks/

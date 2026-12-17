@@ -18,6 +18,7 @@ from src.app_support.streamlit_helpers import (  # noqa: E402
     format_number,
     render_empty_state,
     render_action_cards,
+    render_command_strip,
     render_metric_cards,
     render_page_header,
     render_pipeline_rail,
@@ -26,7 +27,12 @@ from src.app_support.streamlit_helpers import (  # noqa: E402
     load_data,
     render_sidebar,
 )
-from src.utils.snowflake_queries import fetch_executive_metrics, fetch_platform_summary  # noqa: E402
+from src.utils.snowflake_queries import (  # noqa: E402
+    fetch_executive_metrics,
+    fetch_pipeline_health,
+    fetch_platform_summary,
+    fetch_streaming_sales_metrics,
+)
 
 
 st.set_page_config(
@@ -49,6 +55,8 @@ render_page_header(
 
 metrics = load_data(fetch_executive_metrics, config)
 platform_summary = load_data(fetch_platform_summary, config)
+pipeline_health = load_data(fetch_pipeline_health, config, loading_message="Checking pipeline command center...")
+streaming_metrics = load_data(fetch_streaming_sales_metrics, config, loading_message="Checking live stream health...")
 
 if st.session_state.get("snowflake_status", {}).get("ok"):
     st.success(st.session_state["snowflake_status"]["message"])
@@ -57,15 +65,47 @@ else:
 
 raw_count = 0 if platform_summary.empty else platform_summary.query("table_schema == 'RAW'")["table_name"].nunique()
 mart_count = 0 if platform_summary.empty else platform_summary.query("table_schema == 'MARTS'")["table_name"].nunique()
-ml_count = 0 if platform_summary.empty else platform_summary.query("table_schema == 'ML'")["table_name"].nunique()
 metric_values = metrics.iloc[0] if not metrics.empty else {}
+stream_values = streaming_metrics.iloc[0] if not streaming_metrics.empty else {}
+pipeline_ready = int((pipeline_health["status"] == "Ready").sum()) if not pipeline_health.empty else 0
+pipeline_reviews = int((pipeline_health["status"] != "Ready").sum()) if not pipeline_health.empty else 0
 
 render_metric_cards(
     [
         {"label": "Total Sales", "value": format_compact_currency(metric_values.get("total_sales")), "helper": "Mart-backed sales", "tone": "teal"},
         {"label": "Raw Tables", "value": format_number(raw_count or 5), "helper": "Source layer", "tone": "blue"},
         {"label": "Mart Tables", "value": format_number(mart_count or 5), "helper": "Analytics layer", "tone": "green"},
-        {"label": "ML Tables", "value": format_number(ml_count or 3), "helper": "Forecast, risk, anomalies", "tone": "amber"},
+        {"label": "Live Events", "value": format_number(stream_values.get("event_count")), "helper": "Kafka-to-Snowflake stream", "tone": "amber"},
+    ]
+)
+
+render_section_header("Command Center", "Batch, streaming, forecasting, and analyst workflows in one operating view.")
+render_command_strip(
+    [
+        (
+            "Batch",
+            f"{pipeline_ready}/{len(pipeline_health) if not pipeline_health.empty else 0} objects ready",
+            "Airflow refreshes the Walmart-to-Snowflake-to-dbt path each morning at 6 AM Eastern.",
+            "lime",
+        ),
+        (
+            "Stream",
+            f"{format_number(stream_values.get('event_count'))} live events",
+            "Kafka producer and consumer services can run continuously for near-real-time sales signals.",
+            "cobalt",
+        ),
+        (
+            "Forecast",
+            "Baseline + realtime",
+            "Demand Planner compares model forecasts with a live event signal from the streaming mart.",
+            "citrus",
+        ),
+        (
+            "Analyst",
+            "Governed SQL",
+            "The AI analyst answers from approved MARTS tables with read-only guardrails.",
+            "rose",
+        ),
     ]
 )
 
@@ -73,8 +113,8 @@ render_status_grid(
     [
         ("Runtime", "Cloud Run"),
         ("Warehouse", "Snowflake"),
-        ("Transform", "dbt marts"),
-        ("Interface", "Streamlit"),
+        ("Batch Schedule", "6 AM ET"),
+        ("Review Items", format_number(pipeline_reviews)),
     ]
 )
 
@@ -110,7 +150,7 @@ with architecture_col:
             ("Streamlit", "Live business workflow and AI analyst interface"),
         ]
     )
-    st.info("Phase 4 adds optional Kafka streaming for live sales event demos and warehouse-backed event health.")
+    st.info("Kafka events now feed the live sales mart and can be folded into forecast planning as a realtime demand signal.")
 
 render_section_header("Warehouse Objects", "Live object inventory from Snowflake.")
 if platform_summary.empty:

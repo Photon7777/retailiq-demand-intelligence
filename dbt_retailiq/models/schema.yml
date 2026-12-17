@@ -2,8 +2,8 @@ version: 2
 
 sources:
   - name: raw
-    database: RETAILIQ_DB
-    schema: RAW
+    database: retailiq
+    schema: bronze
     tables:
       - name: sales
         columns:
@@ -57,8 +57,8 @@ sources:
             tests:
               - not_null
   - name: ml
-    database: RETAILIQ_DB
-    schema: ML
+    database: retailiq
+    schema: bronze
     tables:
       - name: demand_forecasts
         columns:
@@ -103,6 +103,9 @@ sources:
 models:
   - name: stg_sales
     description: Cleaned weekly sales records by store, department, and date.
+    tests:
+      - unique:
+          column_name: "concat_ws('|', store_id, dept_id, sales_date)"
     columns:
       - name: store_id
         tests:
@@ -124,6 +127,9 @@ models:
 
   - name: stg_inventory
     description: Cleaned synthetic inventory records.
+    tests:
+      - unique:
+          column_name: "concat_ws('|', store_id, dept_id, inventory_date)"
     columns:
       - name: store_id
         tests:
@@ -134,6 +140,30 @@ models:
       - name: inventory_date
         tests:
           - not_null
+
+  - name: stg_features
+    description: Cleaned store-week features, one row per store and date.
+    tests:
+      - unique:
+          column_name: "concat_ws('|', store_id, feature_date)"
+
+  - name: stg_demand_forecasts
+    description: Typed demand forecasts, one row per store, department, date, and horizon.
+    tests:
+      - unique:
+          column_name: "concat_ws('|', store_id, dept_id, forecast_date, horizon_days)"
+
+  - name: stg_sales_anomalies
+    description: Typed anomaly scores, one row per store, department, and date.
+    tests:
+      - unique:
+          column_name: "concat_ws('|', store_id, dept_id, sales_date)"
+
+  - name: stg_stockout_risk
+    description: Typed stockout risk scores, one row per store, department, and date.
+    tests:
+      - unique:
+          column_name: "concat_ws('|', store_id, dept_id, risk_date)"
 
   - name: stg_sales_events
     description: Cleaned Kafka sales events landed in Snowflake RAW.
@@ -297,5 +327,24 @@ models:
               to: ref('dim_store')
               field: store_id
       - name: sales_amount
+        tests:
+          - not_null
+
+  - name: fact_realtime_demand_signal
+    description: Weekly store-department demand signal aggregated from Kafka-backed sales events.
+    columns:
+      - name: store_id
+        tests:
+          - not_null
+      - name: dept_id
+        tests:
+          - not_null
+      - name: demand_week
+        tests:
+          - not_null
+      - name: event_count
+        tests:
+          - not_null
+      - name: realtime_sales_amount
         tests:
           - not_null

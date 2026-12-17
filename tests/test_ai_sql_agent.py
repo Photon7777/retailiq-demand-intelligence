@@ -77,6 +77,20 @@ def test_fallback_sql_for_sales_question_uses_governed_mart() -> None:
     assert "limit 10" in result.sql.lower()
 
 
+def test_fallback_sql_for_live_stream_question_uses_realtime_mart() -> None:
+    result = fallback_sql_for_question("Summarize the live Kafka sales stream.", make_config())
+
+    assert result.used_openai is False
+    assert "RETAILIQ_DB.MARTS.FACT_REALTIME_SALES" in result.sql
+
+
+def test_fallback_sql_for_realtime_forecast_signal_uses_signal_mart() -> None:
+    result = fallback_sql_for_question("Which realtime demand signals should affect the forecast?", make_config())
+
+    assert result.used_openai is False
+    assert "RETAILIQ_DB.MARTS.FACT_REALTIME_DEMAND_SIGNAL" in result.sql
+
+
 def test_openai_generation_error_falls_back_without_raw_error(monkeypatch: pytest.MonkeyPatch) -> None:
     from src.ai import sql_agent
 

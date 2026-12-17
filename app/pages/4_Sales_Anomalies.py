@@ -1,4 +1,4 @@
-"""Anomaly Center page."""
+"""Sales Anomalies page."""
 
 from __future__ import annotations
 
@@ -24,12 +24,12 @@ from src.app_support.streamlit_helpers import (
 )
 from src.utils.snowflake_queries import fetch_anomaly_results
 
-st.set_page_config(page_title="Anomaly Center", layout="wide")
+st.set_page_config(page_title="Sales Anomalies", layout="wide")
 apply_global_styles()
 config = render_sidebar()
 
 render_page_header(
-    "Anomaly Center",
+    "Sales Anomalies",
     "Sales exception workbench",
     "Prioritized spike and drop detection for weekly sales patterns across stores and departments.",
     ["Spike detection", "Drop detection", "Severity triage"],

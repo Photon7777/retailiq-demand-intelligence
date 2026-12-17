@@ -8,7 +8,7 @@ x-airflow-common: &airflow-common
     - .env
   environment:
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
-    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: ${AIRFLOW_DAGS_PAUSED_AT_CREATION:-false}
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-postgres/airflow
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
@@ -81,6 +81,54 @@ services:
     environment:
       KAFKA_CLUSTERS_0_NAME: retailiq-local
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+
+  kafka-producer:
+    image: python:3.11-slim
+    profiles:
+      - streaming
+    working_dir: /app
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      - kafka
+    restart: unless-stopped
+    command: >
+      bash -lc "pip install --no-cache-dir -r requirements.txt &&
+      sleep 15 &&
+      python -m src.streaming.sales_event_producer
+      --bootstrap-servers kafka:9092
+      --events $${KAFKA_AUTO_EVENTS:-50}
+      --interval-seconds $${KAFKA_AUTO_INTERVAL_SECONDS:-0.05}
+      --pause-seconds $${KAFKA_AUTO_PAUSE_SECONDS:-30}
+      --continuous"
+
+  kafka-consumer:
+    image: python:3.11-slim
+    profiles:
+      - streaming
+    working_dir: /app
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SNOWFLAKE_PRIVATE_KEY_FILE: ${SNOWFLAKE_DOCKER_PRIVATE_KEY_FILE:-/app/secrets/snowflake/retailiq_airflow_key.p8}
+    depends_on:
+      - kafka
+    restart: unless-stopped
+    command: >
+      bash -lc "pip install --no-cache-dir -r requirements.txt &&
+      sleep 20 &&
+      python -m src.streaming.snowflake_event_consumer
+      --bootstrap-servers kafka:9092
+      --batch-size $${KAFKA_CONSUMER_BATCH_SIZE:-100}
+      --max-messages 0
+      --poll-timeout-seconds $${KAFKA_CONSUMER_POLL_TIMEOUT_SECONDS:-5}"
 
   airflow-postgres:
     image: postgres:15

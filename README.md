@@ -99,8 +99,8 @@ Recommended demo path:
 
 1. Start on the live home page and explain the Snowflake-backed command center.
 2. Open **Executive Overview** to show sales, store coverage, and risk KPIs.
-3. Open **Demand Forecasting** to show forecast quality, filters, and model output marts.
-4. Open **Stockout Risk** and **Anomaly Center** to show operational model outputs.
+3. Open **Demand Planner** to show forecast quality, filters, and model output marts.
+4. Open **Inventory Risk** and **Sales Anomalies** to show operational model outputs.
 5. Open **Pipeline Health** to show Snowflake object freshness, row counts, and pipeline readiness.
 6. Open **AI Retail Analyst** and ask a governed business question.
 7. Close with the repository structure, tests, and deployment guide.
@@ -306,6 +306,18 @@ cd dbt_retailiq && dbt run --select stg_sales_events fact_realtime_sales && cd .
 Open `http://localhost:8082` for Kafka UI and open **Live Sales Stream** in Streamlit to inspect event health.
 
 See [docs/kafka_streaming.md](docs/kafka_streaming.md) for the full runbook.
+
+## Databricks Version
+
+The warehouse layer also runs on a Databricks lakehouse (Free Edition, Unity Catalog): Auto Loader loads the source
+files into Bronze, the same dbt project builds Silver and Gold, and a reconciliation step checks every table against the
+source with 72 PASS/FAIL checks. The pipeline is one Databricks Job defined as an Asset Bundle in `databricks.yml`.
+
+Moving dbt over surfaced five Snowflake-to-Databricks differences, two of which built without errors and returned wrong
+values (32-bit FLOAT and weekday numbering); the reconciliation caught both.
+
+See [docs/databricks_migration.md](docs/databricks_migration.md) for the architecture, how to run it, what broke, and the
+reconciliation results. On this branch dbt targets Databricks; the Snowflake commands above apply to `main`.
 
 ## Deployment
 

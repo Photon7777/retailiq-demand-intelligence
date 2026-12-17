@@ -1,5 +1,5 @@
 retailiq:
-  target: dev
+  target: databricks  # default off Snowflake (billing); use --target dev only on purpose
   outputs:
     dev:
       type: snowflake
@@ -14,3 +14,11 @@ retailiq:
       schema: "{{ env_var('SNOWFLAKE_SCHEMA', 'ANALYTICS') }}"
       threads: 4
       client_session_keep_alive: false
+    databricks:
+      type: databricks
+      host: "{{ env_var('DATABRICKS_HOST') }}"  # e.g. dbc-xxxx.cloud.databricks.com
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH') }}"  # SQL warehouse > Connection details
+      auth_type: oauth  # browser sign-in, no token stored here
+      catalog: retailiq
+      schema: silver
+      threads: 4

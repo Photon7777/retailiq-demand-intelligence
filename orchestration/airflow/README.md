@@ -118,7 +118,7 @@ docker compose --profile airflow up --build airflow-init
 In the Airflow UI:
 
 1. Open `retailiq_phase2_pipeline`.
-2. Unpause the DAG if needed.
+2. Confirm the DAG is unpaused. New local stacks default to active unless `AIRFLOW_DAGS_PAUSED_AT_CREATION=true`.
 3. Click **Trigger DAG**.
 4. Watch the task graph from source validation through `dbt_test_marts`.
 
@@ -128,6 +128,12 @@ To make the DAG manual-only again:
 
 ```bash
 RETAILIQ_AIRFLOW_SCHEDULE=manual
+```
+
+To create new DAGs in a paused state:
+
+```bash
+AIRFLOW_DAGS_PAUSED_AT_CREATION=true
 ```
 
 ## Configuration
@@ -146,6 +152,7 @@ The DAG reads these optional environment variables:
 | `RETAILIQ_AIRFLOW_GCS_PREFIX` | `retailiq/raw` | GCS object prefix |
 | `RETAILIQ_AIRFLOW_TIMEZONE` | `America/New_York` | Timezone used by the DAG schedule |
 | `RETAILIQ_AIRFLOW_SCHEDULE` | `0 6 * * *` | Daily 6 AM schedule; use `manual` to disable scheduling |
+| `AIRFLOW_DAGS_PAUSED_AT_CREATION` | `false` | Whether newly parsed DAGs start paused |
 
 ## Shut Down
 
